@@ -155,6 +155,13 @@ body.fs-lock{overflow:hidden}
   </div>
 </div>
 
+<div class="chart-block" data-protected="true" data-section-id="hog-index-by-expiry">
+  <div class="block-head"><h2 id="title-idxexpiry">CME Lean Hog Index - path to selected expiry</h2><span class="fwd-ctl"><select id="sel-idxexpiry" aria-label="Index target contract expiry"></select><span class="unit-toggle" data-idxexpiry-toggle><button type="button" data-u="level" class="on">Implied level</button><button type="button" data-u="usd">Change $/cwt</button><button type="button" data-u="pct">Change %</button></span></span></div>
+  <div class="fwd-sum" id="idxexpiry-sum"></div>
+  <div id="chart-idxexpiry" class="chart"></div>
+  <div class="stamp" id="stamp-idxexpiry"></div>
+</div>
+
 <div class="group-title">Futures vs cash — contract minus index, contract minus cutout ($/cwt)<span class="src" id="basis-through">loading…</span></div>
 <div class="section-grid">
   <div class="chart-block" data-protected="true" data-section-id="hog-basis-index">
@@ -961,6 +968,92 @@ body.fs-lock{overflow:hidden}
 
   // 2026-11-24: path to expiry. Each prior contract of the selected month from the same calendar date as today
   // to its last trading day, as change from that date's settle; band last 5 / median last 10 prior contracts.
+  // Dedicated cash index view, computed from the daily forward_paths payload.
+  let IDX_EXPIRY_UNIT = "level";
+  function renderIndexByExpiry(data) {
+    const paths = data.forward_paths || {};
+    const f = paths.index;
+    const sel = document.getElementById("sel-idxexpiry");
+    if (!f || f.status !== "ok" || !(f.markers || []).length) {
+      renderAwaiting("chart-idxexpiry"); return;
+    }
+    const markers = f.markers.slice().sort((a,b) => a.last_trading_day.localeCompare(b.last_trading_day));
+    const prev = sel.value;
+    sel.innerHTML = "";
+    for (const m of markers) {
+      const opt = document.createElement("option");
+      opt.value = m.contract;
+      opt.textContent = m.contract + " | " + fmtD(m.last_trading_day) + " (" + m.days + " d)";
+      sel.appendChild(opt);
+    }
+    sel.value = markers.some(m => m.contract === prev) ? prev : markers[0].contract;
+    function draw() {
+      const m = markers.find(v => v.contract === sel.value);
+      if (!m) return;
+      const pct = IDX_EXPIRY_UNIT === "pct", level = IDX_EXPIRY_UNIT === "level";
+      const stats = pct ? f.pct : f.usd;
+      const transform = v => level ? f.anchor_price + v : v;
+      const t0 = Date.parse(f.anchor_date + "T00:00:00Z");
+      const day = i => new Date(t0 + i * 86400000).toISOString().slice(0,10);
+      const n = Math.min(m.days + 1, f.n_days);
+      const line = vals => {
+        const x=[], y=[];
+        for (let i=0; i<n; i++) {
+          const v = vals[i];
+          if (v != null && Number.isFinite(v)) { x.push(day(i)); y.push(transform(v)); }
+        }
+        return {x,y};
+      };
+      const trace = (vals, name, extra) => ({...line(vals), type:"scatter", mode:"lines", name, ...extra});
+      const traces = [
+        trace(stats.band75, "", {line:{width:0},showlegend:false,hoverinfo:"skip"}),
+        trace(stats.band25, "5y interquartile range", {line:{width:0},fill:"tonexty",fillcolor:"rgba(107,133,183,0.22)",hoverinfo:"skip"}),
+        trace(stats.median10, "10y median", {line:{color:"#8fa3c9",width:2.5}})
+      ];
+      const yi = {};
+      for (const [y,yr] of Object.entries(f.years || {}).sort((a,b)=>a[0].localeCompare(b[0]))) {
+        if (pct && !(yr.anchor > 0)) continue;
+        const vals = pct ? yr.chg.map(v=>v == null ? null : 100*v/yr.anchor) : yr.chg;
+        yi[y] = traces.length;
+        traces.push(trace(vals, yr.label, {visible:SELECTED.has(y),line:{color:yearColor(y),width:1.2}}));
+      }
+      traces.push({x:[f.anchor_date],y:[level?f.anchor_price:0],type:"scatter",mode:"markers",name:"Latest index",marker:{color:"#cb181d",size:9}});
+      const fut = Object.values(paths).find(v=>v.kind !== "cash" && v.contract === m.contract && v.status === "ok");
+      const settle = fut && fut.anchor_price;
+      if (Number.isFinite(settle) && (!pct || f.anchor_price > 0)) {
+        const v = level ? settle : pct ? 100*(settle/f.anchor_price-1) : settle-f.anchor_price;
+        traces.push({x:[m.last_trading_day],y:[v],type:"scatter",mode:"markers",name:m.contract+" futures settle",marker:{color:"#cb181d",size:10,symbol:"diamond"}});
+      }
+      const el = document.getElementById("chart-idxexpiry");
+      YEAR_TRACES.idxexpiry = yi;
+      Plotly.react(el,traces,{
+        ...CHART_LAYOUT_BASE,
+        xaxis:{...CHART_LAYOUT_BASE.xaxis,range:[f.anchor_date,m.last_trading_day],dtick:m.days<=60?7*86400000:"M1",tickformat:m.days<=60?"%d %b":"%b %y",hoverformat:"%d %b %y"},
+        yaxis:{...CHART_LAYOUT_BASE.yaxis,title:level?"Rebased index level ($/cwt)":pct?"Change (%)":"Change ($/cwt)"},
+        shapes:[{type:"line",xref:"x",yref:"paper",x0:m.last_trading_day,x1:m.last_trading_day,y0:0,y1:1,line:{color:"#8a8a80",dash:"dash",width:1}}]
+      },{responsive:true,displaylogo:false,modeBarButtonsToRemove:["lasso2d","select2d"]});
+      document.getElementById("title-idxexpiry").textContent = "CME Lean Hog Index - path to "+m.contract;
+      const med=m.usd||{}, mp=m.pct||{};
+      document.getElementById("idxexpiry-sum").innerHTML =
+        "Index <b>"+fmtNumUnsigned(f.anchor_price)+"</b> on "+fmtD(f.anchor_date)+" | "+m.days+" days to "+fmtD(m.last_trading_day)+
+        " | 10y median move <b>"+fmtNum(med.median)+" $/cwt ("+fmtNum(mp.median,1)+"%)</b> | implied index <b>"+fmtNumUnsigned(m.implied_median)+"</b>"+
+        " | futures settle <b>"+fmtNumUnsigned(settle)+"</b> | futures minus implied index <b>"+fmtNum(Number.isFinite(settle)&&Number.isFinite(m.implied_median)?settle-m.implied_median:null)+"</b>"+
+        " | higher in "+(med.n_up??"-")+" of "+(med.n??"-")+" years";
+      document.getElementById("stamp-idxexpiry").textContent =
+        "Historical changes from the same calendar date, truncated at the selected current contract's last trading day. Historical expiry dates can differ by a few days. Implied levels = latest cash index + historical $/cwt change; not actual historical price levels or a forecast. Band: last 5 years; median: last 10. Index source: Norgate $LH / USDA LM_HG201 replica; futures: Norgate"+(fut?" through "+fmtD(fut.anchor_date):"")+".";
+    }
+    sel.onchange = draw;
+    document.querySelectorAll("[data-idxexpiry-toggle] button").forEach(btn => {
+      btn.classList.toggle("on",btn.dataset.u === IDX_EXPIRY_UNIT);
+      btn.onclick = () => {
+        IDX_EXPIRY_UNIT = btn.dataset.u;
+        document.querySelectorAll("[data-idxexpiry-toggle] button").forEach(b=>b.classList.toggle("on",b===btn));
+        draw();
+      };
+    });
+    draw();
+  }
+
   let FWD = null, FWD_UNIT = "usd";
   function renderForward(data) {
     const F = data.forward_paths || {};
@@ -1213,6 +1306,8 @@ body.fs-lock{overflow:hidden}
     renderDrivers(data);
     try { renderCash(data); }   // 2026-11-19
     catch (err) { console.warn("cash index sections:", err); }
+    try { renderIndexByExpiry(data); }
+    catch (err) { console.warn("index by expiry:", err); }
     try { renderForward(data); }   // 2026-11-24
     catch (err) { console.warn("path to expiry:", err); }
   }
