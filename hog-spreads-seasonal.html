@@ -178,6 +178,14 @@ body.fs-lock{overflow:hidden}
   <div class="stamp" id="stamp-fwd">data through: —</div>
 </div>
 
+<!-- 2026-12-02: dedicated index clone of the futures path, retained by daily publication -->
+<div class="chart-block" data-protected="true" data-section-id="hog-index-by-expiry">
+  <div class="block-head"><h2 id="title-idxexpiry">CME Lean Hog Index - path to selected expiry</h2><span class="fwd-ctl"><select id="sel-idxexpiry" aria-label="Target contract expiry"></select><span class="unit-toggle" data-idxexpiry-view><button type="button" data-v="index" class="on">Index only</button><button type="button" data-v="both">Index + futures</button><button type="button" data-v="futures">Futures only</button></span><span class="unit-toggle" data-idxexpiry-toggle><button type="button" data-u="usd" class="on">$/cwt</button><button type="button" data-u="pct">%</button><button type="button" data-u="level">Implied level</button></span></span></div>
+  <div class="fwd-sum" id="idxexpiry-sum"></div>
+  <div id="chart-idxexpiry" class="chart"></div>
+  <div class="stamp" id="stamp-idxexpiry"></div>
+</div>
+
 <div class="group-title">Underlying contracts — outright settles ($/cwt)<span class="src" id="contracts-through">loading…</span></div>
 <div class="section-grid">
   <div class="chart-block" id="block-contract-V">
@@ -663,7 +671,8 @@ body.fs-lock{overflow:hidden}
       if (!idx || !el || !el.data) continue;
       const years = Object.keys(idx);
       if (!years.length) continue;
-      Plotly.restyle(el, { visible: years.map(y => SELECTED.has(y)) }, years.map(y => idx[y]));
+      const refs = years.flatMap(y => (Array.isArray(idx[y]) ? idx[y] : [idx[y]]).map(i => ({ y, i })));
+      Plotly.restyle(el, { visible: refs.map(p => SELECTED.has(p.y)) }, refs.map(p => p.i));
     }
     document.querySelectorAll("#year-picker input").forEach(cb => { cb.checked = SELECTED.has(cb.value); });
   }
@@ -961,6 +970,168 @@ body.fs-lock{overflow:hidden}
 
   // 2026-11-24: path to expiry. Each prior contract of the selected month from the same calendar date as today
   // to its last trading day, as change from that date's settle; band last 5 / median last 10 prior contracts.
+  // Dedicated cash index view, computed from the daily forward_paths payload.
+  // Cash index and the matching futures contract retain separate historical
+  // seasonality paths. Both can be viewed together, or independently.
+  let IDX_EXPIRY_UNIT = "usd", IDX_EXPIRY_VIEW = "index";
+  function renderIndexByExpiry(data) {
+    const paths = data.forward_paths || {};
+    // Dedicated index chart restored in the daily-publish source on 2026-12-02.
+    const cash = paths.index;
+    const sel = document.getElementById("sel-idxexpiry");
+    if (!cash || cash.status !== "ok" || !(cash.markers || []).length) {
+      renderAwaiting("chart-idxexpiry"); return;
+    }
+    const markers = cash.markers.slice().sort((a, b) => a.last_trading_day.localeCompare(b.last_trading_day));
+    const prev = sel.value;
+    sel.innerHTML = "";
+    for (const m of markers) {
+      const opt = document.createElement("option");
+      opt.value = m.contract;
+      opt.textContent = m.contract + " | " + fmtD(m.last_trading_day) + " (" + m.days + " d)";
+      sel.appendChild(opt);
+    }
+    sel.value = markers.some(m => m.contract === prev) ? prev : markers[0].contract;
+
+    function draw() {
+      const m = markers.find(v => v.contract === sel.value);
+      if (!m) return;
+      const fut = Object.values(paths).find(v => v && v.kind !== "cash" && v.contract === m.contract && v.status === "ok");
+      // If this month's futures history is missing, retain the cash view.
+      const showIndex = IDX_EXPIRY_VIEW !== "futures" || !fut;
+      const showFutures = IDX_EXPIRY_VIEW !== "index" && !!fut;
+      const pct = IDX_EXPIRY_UNIT === "pct";
+      const level = IDX_EXPIRY_UNIT === "level";
+      const endDate = m.last_trading_day;
+      const traces = [];
+      const yearIdx = {};
+
+      function addSeasonal(src, label, color, dashed) {
+        const stats = pct ? src.pct : src.usd;
+        if (!stats) return;
+        const from = Date.parse(src.anchor_date + "T00:00:00Z");
+        const day = i => new Date(from + i * 86400000).toISOString().slice(0, 10);
+        const dataLine = (values, base) => {
+          const x = [], y = [];
+          for (let i = 0; i < (values || []).length; i++) {
+            const d = day(i);
+            if (d > endDate) break;
+            const v = values[i];
+            if (v == null || !Number.isFinite(v)) continue;
+            x.push(d);
+            y.push(level ? base + v : v);
+          }
+          return { x, y };
+        };
+        const line = (values, base, name, style) => ({
+          ...dataLine(values, base), type: "scatter", mode: "lines", name, ...style
+        });
+        traces.push(line(stats.band75, src.anchor_price, label + " upper band",
+          { line: { color, width: 0 }, showlegend: false, hoverinfo: "skip" }));
+        traces.push(line(stats.band25, src.anchor_price, label + " 5y band (25-75%)",
+          { line: { color, width: 0 }, fill: "tonexty",
+            fillcolor: label === "Index" ? "rgba(107,133,183,0.16)" : "rgba(229,155,70,0.13)",
+            hoverinfo: "skip" }));
+        traces.push(line(stats.median10, src.anchor_price, label + " 10y median",
+          { line: { color, width: 2.6, dash: dashed ? "dash" : "solid" } }));
+        for (const [y, yr] of Object.entries(src.years || {}).sort((a, b) => a[0].localeCompare(b[0]))) {
+          if (pct && !(yr.anchor > 0)) continue;
+          const vals = pct ? yr.chg.map(v => v == null ? null : 100 * v / yr.anchor) : yr.chg;
+          if (!yearIdx[y]) yearIdx[y] = [];
+          yearIdx[y].push(traces.length);
+          traces.push(line(vals, src.anchor_price, label === "Index" ? yr.label : "Futures " + yr.label,
+            { visible: SELECTED.has(y),
+              line: { color: yearColor(y), width: 1.2, dash: dashed ? "dot" : "solid" },
+              opacity: 0.72 }));
+        }
+        traces.push({ x: [src.anchor_date],
+          y: [level ? src.anchor_price : 0],
+          type: "scatter", mode: "markers", name: label + " latest (" + fmtD(src.anchor_date) + ")",
+          marker: { color, size: 9, symbol: dashed ? "square" : "circle" } });
+      }
+
+      if (showIndex) addSeasonal(cash, "Index", "#8fa3c9", false);
+      if (showFutures) addSeasonal(fut, "Futures " + m.contract, "#e49c50", true);
+
+      // When viewing just cash, today's futures price is a target reference,
+      // not an observed futures price at expiration.
+      if (showIndex && !showFutures && fut && Number.isFinite(fut.anchor_price)) {
+        const v = level ? fut.anchor_price
+          : pct ? 100 * (fut.anchor_price / cash.anchor_price - 1)
+          : fut.anchor_price - cash.anchor_price;
+        traces.push({ x: [endDate], y: [v], type: "scatter", mode: "markers",
+          name: m.contract + " current futures price (reference only)",
+          marker: { color: "#e49c50", size: 10, symbol: "diamond" } });
+      }
+
+      const el = document.getElementById("chart-idxexpiry");
+      YEAR_TRACES.idxexpiry = yearIdx;
+      const starts = [showIndex ? cash.anchor_date : null, showFutures ? fut.anchor_date : null].filter(Boolean);
+      const first = starts.sort()[0] || cash.anchor_date;
+      Plotly.react(el, traces, {
+        ...CHART_LAYOUT_BASE,
+        xaxis: { ...CHART_LAYOUT_BASE.xaxis, range: [first, endDate],
+          dtick: m.days <= 60 ? 7 * 86400000 : "M1",
+          tickformat: m.days <= 60 ? "%d %b" : "%b %y", hoverformat: "%d %b %y" },
+        yaxis: { ...CHART_LAYOUT_BASE.yaxis,
+          title: level ? "Rebased historical paths ($/cwt)" : pct ? "Change from own anchor (%)" : "Change from own anchor ($/cwt)" },
+        shapes: [{ type: "line", xref: "x", yref: "paper",
+          x0: endDate, x1: endDate, y0: 0, y1: 1,
+          line: { color: "#8a8a80", dash: "dash", width: 1 } }]
+      }, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ["lasso2d", "select2d"] });
+      const display = showIndex && showFutures ? "Index + futures"
+        : showFutures ? "Futures" : "CME Lean Hog Index";
+      document.getElementById("title-idxexpiry").textContent =
+        display + " - path to " + m.contract;
+
+      const ci = m.usd || {}, fi = (fut && fut.expiry && fut.expiry.usd) || {};
+      const indexImplied = m.implied_median;
+      const futuresImplied = fut && fut.expiry ? fut.expiry.implied_median : null;
+      let sum = "";
+      if (showIndex) {
+        sum += "Cash index <b>" + fmtNumUnsigned(cash.anchor_price) + "</b> (" + fmtD(cash.anchor_date) +
+          ") | index 10y median move to expiry <b>" + fmtNum(ci.median) +
+          "</b> $/cwt | cash + median <b>" + fmtNumUnsigned(indexImplied) + "</b>";
+      }
+      if (showFutures) {
+        if (sum) sum += "<br>";
+        sum += m.contract + " futures <b>" + fmtNumUnsigned(fut.anchor_price) + "</b> (" +
+          fmtD(fut.anchor_date) + ") | futures 10y median move to expiry <b>" +
+          fmtNum(fi.median) + "</b> $/cwt | futures + median <b>" +
+          fmtNumUnsigned(futuresImplied) + "</b>";
+      }
+      if (showIndex && fut && Number.isFinite(fut.anchor_price) && Number.isFinite(indexImplied)) {
+        sum += "<br>Current futures settle minus (cash + median) <b>" +
+          fmtNum(fut.anchor_price - indexImplied) + "</b> $/cwt";
+      }
+      document.getElementById("idxexpiry-sum").innerHTML = sum;
+      document.getElementById("stamp-idxexpiry").textContent =
+        "Historical changes from the same calendar date to " + fmtD(endDate) +
+        ". Cash and futures are each rebased on their latest available value/date; both paths are descriptive seasonal analogues, not forecasts or observed future prices. " +
+        "Index: Norgate $LH / USDA LM_HG201 replica; futures: Norgate. Band: last 5 years, median: last 10. " +
+        (!fut ? "Matching futures series unavailable for this contract. " : "") +
+        "Use the year checkboxes above to display individual historical paths. Cash years refer to the anchor calendar year; futures years follow the existing season-year convention. Cash paths end at the same calendar-day horizon as the selected expiry.";
+    }
+
+    sel.onchange = draw;
+    document.querySelectorAll("[data-idxexpiry-view] button").forEach(btn => {
+      btn.classList.toggle("on", btn.dataset.v === IDX_EXPIRY_VIEW);
+      btn.onclick = () => {
+        IDX_EXPIRY_VIEW = btn.dataset.v;
+        document.querySelectorAll("[data-idxexpiry-view] button").forEach(b => b.classList.toggle("on", b === btn));
+        draw();
+      };
+    });
+    document.querySelectorAll("[data-idxexpiry-toggle] button").forEach(btn => {
+      btn.classList.toggle("on", btn.dataset.u === IDX_EXPIRY_UNIT);
+      btn.onclick = () => {
+        IDX_EXPIRY_UNIT = btn.dataset.u;
+        document.querySelectorAll("[data-idxexpiry-toggle] button").forEach(b => b.classList.toggle("on", b === btn));
+        draw();
+      };
+    });
+    draw();
+  }
   let FWD = null, FWD_UNIT = "usd";
   function renderForward(data) {
     const F = data.forward_paths || {};
@@ -1213,6 +1384,8 @@ body.fs-lock{overflow:hidden}
     renderDrivers(data);
     try { renderCash(data); }   // 2026-11-19
     catch (err) { console.warn("cash index sections:", err); }
+    try { renderIndexByExpiry(data); }
+    catch (err) { console.warn("index by expiry:", err); }
     try { renderForward(data); }   // 2026-11-24
     catch (err) { console.warn("path to expiry:", err); }
   }
