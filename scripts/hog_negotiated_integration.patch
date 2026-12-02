@@ -1,0 +1,13 @@
+--- a/build_hog_spreads.py
++++ b/build_hog_spreads.py
+@@ -914,6 +914,10 @@
+             forward_paths[key] = build_forward_cash(key, name, short, ser, fwd_ends)
+         except Exception as e:
+             LOG.warning(f"forward path {key} failed: {e!r}")
++    # 2026-12-02: national afternoon negotiated carcass-base price, separate from index/cutout.
++    from negotiated_hogs import build_block as build_negotiated_block
++    forward_paths["negotiated"] = build_negotiated_block(
++        build_forward_cash, ROOT / "pack_static" / "LM_HG203_negotiated_pm.csv", today, fwd_ends)
+     settles = [p["summary"]["last_settle_date"] for p in pairs.values()
+                if p["status"] == "ok"]
+     if not settles:
