@@ -1,5 +1,28 @@
 # Wheat seasonal dashboard frontend
 
+## December/December addition (2 December 2026)
+
+The `#matif-cbot-decdec` section follows fixed Dec(Y) MATIF minus Dec(Y) Chicago
+contracts from January(Y-1) through their final common settlement in December(Y).
+The default two-year axis uses two 366-day templates so calendar dates align
+across leap years. The highlighted year is the following calendar year.
+Daily/weekly and level/change controls are independent; currency and historical
+reference use the existing shared selectors. Bands use equal-year weekly means
+and exclude both live years and incomplete histories.
+
+`scripts/build_december_spread.py` reads the supplied December MATIF archive,
+overrides overlaps with current official Euronext observations, matches Norgate
+individual December settlements by date and year, and applies the existing ECB
+three-day FX rule. It writes only derived spreads to `december_spread.json`.
+Raw Norgate history is not included in this addition. The Windows dashboard
+refresh chain runs this script after its US wheat refresh and before publication.
+The existing cloud MATIF collector remains independent; each new chart snapshot
+reports the actual source and matched dates.
+
+Validation: `python wheat/scripts/test_december_spread.py`; offline builds accept
+`--cbot-json PRIVATE_EXTRACT.json`. The MATIF archive identifies the input workbook
+and SHA-256. Genuine December history begins in 2015; November is not substituted.
+
 Entry page: `wheat-spreads-seasonal.html` at the repository root, alongside the existing hog page. All supporting files are isolated under `wheat/`.
 
 The page loads `wheat/data.json` over HTTP and uses the bundled Plotly 2.35.2. It needs no server runtime, authentication or external service. All styles, chart code, static datasets and downloads are relative to this repository's GitHub Pages path.

@@ -231,7 +231,7 @@
       const response = await fetch('wheat/data.json', {cache: 'no-store'}); if (!response.ok) throw new Error('Price snapshot could not be loaded.');
       data = await response.json();
       const reference = data.comparableYears.slice(-10);
-      $('history').options[0].textContent = `Last 10 seasons · ${reference[0]}–${reference.at(-1)}`;
+      $('history').options[0].textContent = 'Last 10 completed seasons';
       $('recent-overlay-range').textContent = `${data.currentYear-5}–${data.currentYear}`;
       $('current-delivery-year').textContent = data.currentYear;
       if (typeof Plotly === 'undefined') throw new Error('Chart library could not be loaded. Reload the page.');

@@ -1,0 +1,10 @@
+--- dashboard_refresh.py
++++ dashboard_refresh.py
+@@ -483,6 +483,7 @@
+             ("build_florada_js.py", []),
+             ("wheat_us_refresh.py", ["--sync"]),  # daily Norgate March wheat; cloud MATIF collector independent
+             ("build_wheat_september.py", []),  # matched September wheat spread
++            ("public/wheat/scripts/build_december_spread.py", []),  # same-year Dec/Dec over two years
+             ("build_grain_seasonals.py", []),  # fixed-contract weekly grain seasonal summaries
+             ("build_grain_stocks_use.py", []),  # USDA vintage stocks/use vs grain spreads
+             ("build_grain_export_sales.py", []),  # weekly FAS export sales and WASDE pace

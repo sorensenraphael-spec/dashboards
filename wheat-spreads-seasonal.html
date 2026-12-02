@@ -19,7 +19,7 @@
       <a class="reference-link" href="hog-spreads-seasonal.html" target="_blank" rel="noopener noreferrer">Hog seasonal dashboard</a>
     </header>
 
-    <nav style="margin:0 0 20px"><a class="reference-link" href="#export-sales">Export sales &amp; WASDE pace</a></nav>
+    <nav style="margin:0 0 20px"><a class="reference-link" href="#matif-cbot-decdec">Dec/Dec MATIF–CBOT · 2 years</a> · <a class="reference-link" href="#export-sales">Export sales &amp; WASDE pace</a></nav>
     <aside class="data-notice" aria-label="Data availability">
       <span class="notice-dot" aria-hidden="true"></span>
       <div><strong>March settlement histories available.</strong> MATIF, Chicago SRW and KC HRW are matched by delivery year and observation date. Each spread reports its latest available match.</div>
@@ -41,7 +41,7 @@
       <div class="select-controls">
         <label class="control-field" for="unit"><span>Currency</span><select id="unit"><option value="usd">US dollars / tonne</option><option value="eur">Euros / tonne</option></select></label>
         <label class="control-field" for="mode"><span>Display</span><select id="mode"><option value="level">Price / spread level</option><option value="change">Change from season start</option></select></label>
-        <label class="control-field" for="history"><span>Historical reference</span><select id="history"><option value="recent10">Last 10 seasons · 2017–2026</option><option value="post2010">2010 onward</option><option value="full">Full history</option></select></label>
+        <label class="control-field" for="history"><span>Historical reference</span><select id="history"><option value="recent10">Last 10 completed seasons</option><option value="post2010">2010 onward</option><option value="full">Full history</option></select></label>
       </div>
       <div class="year-controls">
         <div class="year-heading"><span class="field-label">Delivery years</span><span id="year-count" class="muted small" aria-live="polite"></span></div>
@@ -84,6 +84,22 @@
           <p id="import-message-kc" class="import-message" role="status" aria-live="polite"></p>
         </article>
       </div>
+    </section>
+
+    <section id="matif-cbot-decdec" class="chart-card matif-card" aria-labelledby="title-decdec">
+      <div class="card-heading">
+        <div><p class="eyebrow">December / December · two-year season</p><h2 id="title-decdec">MATIF − Chicago SRW · December</h2></div>
+        <span id="decdec-status" class="availability-badge available" role="status">Loading...</span>
+      </div>
+      <div class="select-controls">
+        <label class="control-field" for="decdec-mode"><span>December/December display</span><select id="decdec-mode"><option value="level">Spread level</option><option value="change">Change from first available observation</option></select></label>
+        <label class="control-field" for="decdec-frequency"><span>Observations</span><select id="decdec-frequency"><option value="daily">Daily settlements</option><option value="weekly">Weekly means</option></select></label>
+        <label class="control-field" for="decdec-window"><span>Time window</span><select id="decdec-window"><option value="full">Full two-year season · January Y−1 to December Y</option><option value="available">Available observations</option></select></label>
+      </div>
+      <div id="decdec-years" class="year-actions" style="display:flex;flex-wrap:wrap;gap:8px 14px" role="group" aria-label="December MATIF and Chicago contract pairs"></div>
+      <div id="chart-decdec" class="chart matif-chart" aria-label="Two-year December MATIF minus December Chicago wheat seasonal spread"><div class="chart-loading">Loading December spread history...</div></div>
+      <p id="caption-decdec" class="chart-caption"></p>
+      <p class="control-note">December MATIF minus December Chicago of the same year, from January of the preceding year through the last matched settlement before expiry. For example, Dec 2027 / Dec 2027 starts in January 2026. Positive = MATIF premium. Currency and historical reference follow the settings above; this chart has its own delivery-year, display and frequency controls. Historical bands use equally weighted weekly means from completed two-year seasons; current and partial seasons are excluded. Dates align by calendar month/day, including leap days. Same-date futures only; ECB FX can be at most three calendar days old. Genuine December history starts in 2015; earlier November MATIF contracts are excluded. Latest source dates are shown above.</p>
     </section>
 
     <section class="chart-card matif-card" aria-labelledby="title-matif">
@@ -207,6 +223,7 @@
   <script src="wheat/decmar_spread.js?v=2"></script>
   <script src="wheat/marsep_spread.js?v=2"></script>
   <script src="wheat/september_spread.js?v=2"></script>
+  <script src="wheat/december_spread.js?v=1"></script>
   <script src="wheat/grain_seasonals.js"></script>
   <script src="wheat/stocks_use.js"></script>
   <script src="wheat/export_sales.js"></script>
