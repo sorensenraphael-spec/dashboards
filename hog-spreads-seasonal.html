@@ -170,9 +170,14 @@ body.fs-lock{overflow:hidden}
 </div>
 
 <!-- 2026-11-24: path to expiry from today's date, normalized at today -->
-<div class="group-title">Path to expiry — the same contract from today's date in past years<span class="src" id="fwd-through">loading…</span></div>
+<div class="group-title">Path to expiry — seasonal evolution<span class="src" id="fwd-through">loading…</span></div>
+<div class="fwd-ctl path-date-controls" style="margin:0 0 12px;gap:10px;font-size:14px">
+  <label for="path-start">Start date</label><input id="path-start" type="date" aria-label="Seasonal path start date" style="color-scheme:dark;background:#15171c;color:#ddd;border:1px solid #454953;padding:6px;font:inherit">
+  <span class="unit-toggle"><button type="button" id="path-today" class="on">Today</button><button type="button" id="path-jan1">1 Jan</button></span>
+  <span id="path-date-note">Today uses each series' latest available observation. Applies to both charts below.</span>
+</div>
 <div class="chart-block" data-protected="true" data-section-id="hog-forward-path">
-  <div class="block-head"><h2 id="title-fwd">Path to expiry</h2><span class="fwd-ctl"><select id="sel-fwd" aria-label="contract"></select><span class="unit-toggle" data-fwd-toggle><button type="button" data-u="usd" class="on">$/cwt</button><button type="button" data-u="pct">%</button></span></span></div>
+  <div class="block-head"><h2 id="title-fwd">Path to expiry</h2><span class="fwd-ctl"><select id="sel-fwd" aria-label="contract"></select><span class="unit-toggle" data-fwd-toggle><button type="button" data-u="usd" class="on">Change $/cwt</button><button type="button" data-u="pct">Change %</button><button type="button" data-u="absolute">Absolute</button></span></span></div>
   <div class="fwd-sum" id="fwd-sum"></div>
   <div id="chart-fwd" class="chart"></div>
   <div class="stamp" id="stamp-fwd">data through: —</div>
@@ -180,7 +185,7 @@ body.fs-lock{overflow:hidden}
 
 <!-- 2026-12-02: dedicated index clone of the futures path, retained by daily publication -->
 <div class="chart-block" data-protected="true" data-section-id="hog-index-by-expiry">
-  <div class="block-head"><h2 id="title-idxexpiry">CME Lean Hog Index - path to selected expiry</h2><span class="fwd-ctl"><select id="sel-idxexpiry" aria-label="Target contract expiry"></select><span class="unit-toggle" data-idxexpiry-view><button type="button" data-v="index">Index</button><button type="button" data-v="both">Index + futures</button><button type="button" data-v="futures">Futures</button><button type="button" data-v="cutout">Cutout</button><button type="button" data-v="negotiated" class="on">Negotiated cash</button></span><span class="unit-toggle" data-idxexpiry-toggle><button type="button" data-u="usd" class="on">$/cwt</button><button type="button" data-u="pct">%</button><button type="button" data-u="level">Implied level</button></span></span></div>
+  <div class="block-head"><h2 id="title-idxexpiry">CME Lean Hog Index - path to selected expiry</h2><span class="fwd-ctl"><select id="sel-idxexpiry" aria-label="Target contract expiry"></select><span class="unit-toggle" data-idxexpiry-view><button type="button" data-v="index">Index</button><button type="button" data-v="both">Index + futures</button><button type="button" data-v="futures">Futures</button><button type="button" data-v="cutout">Cutout</button><button type="button" data-v="negotiated" class="on">Negotiated cash</button></span><span class="unit-toggle" data-idxexpiry-toggle><button type="button" data-u="usd" class="on">Change $/cwt</button><button type="button" data-u="pct">Change %</button><button type="button" data-u="level">Implied level</button><button type="button" data-u="absolute">Absolute</button></span></span></div>
   <div class="fwd-sum" id="idxexpiry-sum"></div>
   <div id="chart-idxexpiry" class="chart"></div>
   <div class="stamp" id="stamp-idxexpiry"></div>
@@ -973,6 +978,122 @@ body.fs-lock{overflow:hidden}
   // Dedicated cash index view, computed from the daily forward_paths payload.
   // Cash index and the matching futures contract retain separate historical
   // seasonality paths. Both can be viewed together, or independently.
+  // 2026-12-03: actual seasonal levels and arbitrary earlier start dates.
+  let PATH_START = "", PATH_LATEST = "", DRAW_INDEX_PATH = null;
+  function setupPathDates(data) {
+    const sources = Object.values(data.forward_paths || {}).filter(f => f.status === "ok" && f.history);
+    if (!sources.length) return;
+    PATH_LATEST = sources.map(f => f.anchor_date).sort().pop();
+    const input = document.getElementById("path-start");
+    input.min = sources.map(f => f.history.min_date).sort().pop();
+    input.max = PATH_LATEST;
+    input.value = PATH_START || PATH_LATEST;
+    function change(value) {
+      PATH_START = value;
+      input.value = value || PATH_LATEST;
+      document.getElementById("path-today").classList.toggle("on", !value);
+      document.getElementById("path-jan1").classList.toggle("on", value === PATH_LATEST.slice(0,4) + "-01-01");
+      document.getElementById("path-date-note").textContent = value ? "Both charts start on " + fmtD(value) : "Today uses each series' latest available observation.";
+      drawForward();
+      if (DRAW_INDEX_PATH) DRAW_INDEX_PATH();
+    }
+    input.onchange = () => { if (input.value && input.checkValidity()) change(input.value); };
+    document.getElementById("path-today").onclick = () => change("");
+    document.getElementById("path-jan1").onclick = () => change(PATH_LATEST.slice(0,4) + "-01-01");
+  }
+  function shiftPathDate(date, shift) {
+    const [y,m,d] = date.split("-").map(Number);
+    const last = new Date(Date.UTC(y + shift, m, 0)).getUTCDate();
+    return new Date(Date.UTC(y + shift, m - 1, Math.min(d,last))).toISOString().slice(0,10);
+  }
+  function pathQuantile(values, q) {
+    if (!values.length) return null;
+    const a = values.slice().sort((a,b) => a-b), at = (a.length-1)*q, lo = Math.floor(at);
+    return a[lo] + (a[Math.ceil(at)] - a[lo])*(at-lo);
+  }
+  function drawDatedPath(tag, specs, endDate, unit, title) {
+    const absolute = unit === "absolute", pct = unit === "pct", implied = unit === "level";
+    const traces = [], years = {}, summaries = [], starts = [];
+    let missing = false;
+    for (const {src, label, color, dash} of specs) {
+      const start = PATH_START || src.anchor_date;
+      starts.push(start);
+      const hist = src.history;
+      if (!hist) { missing = true; continue; }
+      function points(row) {
+        if (!row) return [];
+        return row.dates.map((date,i) => ({date:shiftPathDate(date,row.shift), raw:date, v:row.values[i]}))
+          .filter(p => p.date <= endDate && Number.isFinite(p.v));
+      }
+      function anchor(ps) {
+        const prior = ps.filter(p => p.date <= start).at(-1);
+        return prior && Date.parse(start)-Date.parse(prior.date) <= 5*86400000 ? prior : null;
+      }
+      const currentPoints = points(hist.current), currentAnchor = anchor(currentPoints);
+      function convert(row) {
+        const ps = points(row), base = anchor(ps);
+        if ((!absolute && !base) || (pct && !(base.v > 0)) || (implied && !currentAnchor)) return null;
+        const value = v => absolute ? v : pct ? 100*(v/base.v-1) : implied ? currentAnchor.v+v-base.v : v-base.v;
+        const out = ps.filter(p => p.date >= start).map(p => ({...p,v:value(p.v)}));
+        if (base && (!out.length || out[0].date !== start)) out.unshift({date:start,raw:base.raw,v:value(base.v)});
+        return {row, points:out, base};
+      }
+      const rows = hist.years.map(convert).filter(r => r && r.points.length);
+      const current = convert(hist.current);
+      const grid = [];
+      for(let t = Date.parse(start); t <= Date.parse(endDate); t += 86400000) grid.push(new Date(t).toISOString().slice(0,10));
+      function sampled(r) {
+        let i = -1;
+        return grid.map(date => {
+          while(i+1 < r.points.length && r.points[i+1].date <= date) i++;
+          // Never extend a historical path past its last observed date or a long reporting gap.
+          if(i < 0 || date > r.points.at(-1).date || Date.parse(date)-Date.parse(r.points[i].date) > 5*86400000) return null;
+          return r.points[i].v;
+        });
+      }
+      const prior10 = rows.filter(r => r.row.shift <= 10), prior5 = rows.filter(r => r.row.shift <= 5);
+      const cache = new Map(prior10.map(r => [r,sampled(r)]));
+      const stats = (rs,q,min) => grid.map((_,i) => {
+        const vals = rs.map(r => cache.get(r)[i]).filter(Number.isFinite);
+        return vals.length >= min ? pathQuantile(vals,q) : null;
+      });
+      const baseTrace = {type:"scatter",mode:"lines",connectgaps:false};
+      traces.push({...baseTrace,x:grid,y:stats(prior5,.75,3),name:label+" band upper",showlegend:false,hoverinfo:"skip",line:{width:0,color}});
+      traces.push({...baseTrace,x:grid,y:stats(prior5,.25,3),name:label+" 5y band (25–75)",fill:"tonexty",fillcolor:color+"25",hoverinfo:"skip",line:{width:0,color}});
+      traces.push({...baseTrace,x:grid,y:stats(prior10,.5,2),name:label+" 10y median",line:{color,width:2,dash:"dot"}});
+      for (const r of rows) {
+        if (!years[r.row.key]) years[r.row.key] = [];
+        years[r.row.key].push(traces.length);
+        traces.push({...baseTrace,x:r.points.map(p=>p.date),y:r.points.map(p=>p.v),customdata:r.points.map(p=>p.raw),
+          name:r.row.label,visible:SELECTED.has(r.row.key),line:{color:yearColor(r.row.key),width:1.3,dash},
+          hovertemplate:"%{customdata}: %{y:.2f}"+(pct?"%":" $/cwt")+"<extra>"+r.row.label+"</extra>"});
+      }
+      if (current && current.points.length) traces.push({...baseTrace,mode:"lines+markers",x:current.points.map(p=>p.date),y:current.points.map(p=>p.v),
+        customdata:current.points.map(p=>p.raw),name:label+" current (observed)",line:{color:"#ef5350",width:2.5,dash},marker:{size:4},
+        hovertemplate:"%{customdata}: %{y:.2f}"+(pct?"%":" $/cwt")+"<extra>Current observed</extra>"});
+      summaries.push(label+": latest "+fmtNumUnsigned(src.anchor_price)+" $/cwt ("+fmtD(src.anchor_date)+"); "+rows.length+" historical paths"+
+        (currentAnchor ? "; start value "+fmtNumUnsigned(currentAnchor.v)+" ("+fmtD(currentAnchor.raw)+")" : "; no observation within 5 days before start"));
+    }
+    YEAR_TRACES[tag] = years;
+    const el = document.getElementById("chart-"+tag);
+    const start = starts.sort()[0] || PATH_START || PATH_LATEST;
+    if (!traces.length) {
+      if (el.data) Plotly.purge(el);
+      renderAwaiting("chart-"+tag);
+    } else Plotly.react(el,traces,{...CHART_LAYOUT_BASE,
+      xaxis:{...CHART_LAYOUT_BASE.xaxis,range:[start,endDate],tickformat:"%b %y",hoverformat:"%d %b %y"},
+      yaxis:{...CHART_LAYOUT_BASE.yaxis,title:absolute?"Actual price ($/cwt)":pct?"Change from selected start (%)":implied?"Rebased historical paths ($/cwt)":"Change from selected start ($/cwt)"},
+      shapes:[{type:"line",xref:"x",yref:"paper",x0:endDate,x1:endDate,y0:0,y1:1,line:{color:"#8a8a80",dash:"dash",width:1}}]
+    },{responsive:true,displaylogo:false,modeBarButtonsToRemove:["lasso2d","select2d"]});
+    document.getElementById("title-"+tag).textContent=title;
+    document.getElementById(tag+"-sum").textContent=summaries.join(" | ");
+    document.getElementById("stamp-"+tag).textContent=(absolute?"Actual prices for each year; no rebasing. ":implied?"Historical changes added to the current series' value at the selected start. ":"Changes from each year's own value at the selected start. ")+
+      "Calendar dates aligned across years; 29 Feb maps to 28 Feb in non-leap display years. Red = current observed history, ending at the latest available observation. "+
+      "Band: last 5 years (at least 3); median: last 10 (at least 2). Year checkboxes control individual paths. "+
+      "Absolute paths may start later if a contract was not yet listed; change paths need an anchor within 5 days. Historical seasons, not forecasts or a point-in-time backtest."+
+      (missing?" Some dated history is unavailable.":"");
+  }
+
   let IDX_EXPIRY_UNIT = "usd", IDX_EXPIRY_VIEW = "negotiated";
   function renderIndexByExpiry(data) {
     const paths = data.forward_paths || {};
@@ -1020,6 +1141,15 @@ body.fs-lock{overflow:hidden}
         document.getElementById("title-idxexpiry").textContent = missing + " - path to " + m.contract;
         document.getElementById("idxexpiry-sum").textContent = "";
         document.getElementById("stamp-idxexpiry").textContent = missing + " history unavailable for this expiry.";
+        return;
+      }
+      if (IDX_EXPIRY_UNIT === "absolute" || PATH_START) {
+        const specs = [];
+        if (showIndex) specs.push({src:cash,label:"Index",color:"#8fa3c9",dash:"solid"});
+        if (showFutures) specs.push({src:fut,label:"Futures "+m.contract,color:"#e49c50",dash:"dash"});
+        if (showCutout) specs.push({src:cutout,label:"Cutout",color:"#5cb870",dash:"solid"});
+        if (showNegotiated) specs.push({src:negotiated,label:"Negotiated cash",color:"#b48ead",dash:"solid"});
+        drawDatedPath("idxexpiry",specs,m.last_trading_day,IDX_EXPIRY_UNIT,specs.map(s=>s.label).join(" + ")+" — path to "+m.contract);
         return;
       }
       const pct = IDX_EXPIRY_UNIT === "pct";
@@ -1154,6 +1284,7 @@ body.fs-lock{overflow:hidden}
         "Use the year checkboxes above to display individual historical paths. Cash years refer to the anchor calendar year; futures years follow the existing season-year convention. Cash paths end at the same calendar-day horizon as the selected expiry.";
     }
 
+    DRAW_INDEX_PATH = draw;
     sel.onchange = draw;
     document.querySelectorAll("[data-idxexpiry-view] button").forEach(btn => {
       btn.classList.toggle("on", btn.dataset.v === IDX_EXPIRY_VIEW);
@@ -1203,6 +1334,7 @@ body.fs-lock{overflow:hidden}
     }
     sel.value = keys.includes(prev) ? prev : keys[0];
     FWD = F;
+    setupPathDates(data);
     sel.onchange = drawForward;
     document.querySelectorAll("[data-fwd-toggle] button").forEach(btn => {
       btn.onclick = () => {
@@ -1221,6 +1353,10 @@ body.fs-lock{overflow:hidden}
     el.innerHTML = "";
     delete YEAR_TRACES["fwd"];
     if (!f || f.status !== "ok") { renderAwaiting("chart-fwd"); return; }
+    if (FWD_UNIT === "absolute" || PATH_START) {
+      drawDatedPath("fwd",[{src:f,label:f.contract,color:"#8fa3c9",dash:"solid"}],f.last_trading_day,FWD_UNIT,"Path to expiry · "+f.contract);
+      return;
+    }
     const pct = FWD_UNIT === "pct";
     const st = pct ? f.pct : f.usd;
     const t0 = Date.parse(f.anchor_date + "T00:00:00Z");

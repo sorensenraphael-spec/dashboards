@@ -1,0 +1,65 @@
+--- a/build_hog_spreads.py
++++ b/build_hog_spreads.py
+@@ -694,6 +694,46 @@
+ FWD_GRID_SLACK = 7        # extra calendar days on the grid: prior expiries fall a few days later or earlier than the current one
+ 
+ 
++# 2026-12-03: raw dated seasonal paths for absolute prices and custom start dates.
++def _path_observations(s, start, end, label, key, shift):
++    if s is None:
++        return None
++    s = s.dropna().sort_index()
++    s = s[(s.index >= pd.Timestamp(start) - pd.Timedelta(days=5)) & (s.index <= pd.Timestamp(end))]
++    if s.empty:
++        return None
++    return {"label": label, "key": str(key), "shift": shift,
++            "dates": [str(d.date()) for d in s.index],
++            "values": [round(float(v), 3) for v in s.values]}
++
++
++def _forward_history(m, cy, off, d0, cur):
++    start = dt.date(d0.year - 1, 1, 1)
++    rows = []
++    for pc in range(cy - 1, FIRST_OVERLAY_YEAR - 1, -1):
++        if m == "K" and pc < 2002:
++            continue
++        k = cy - pc
++        row = _path_observations(contract_close(f"HE-{pc}{m}"), _years_back(start, k),
++                                 last_trading_day(pc, MONTH_NUM[m]), f"HE{m}{pc}", pc - off, k)
++        if row:
++            rows.append(row)
++    return {"min_date": str(start), "current": _path_observations(
++        cur, start, d0, f"HE{m}{cy}", cy - off, 0), "years": rows}
++
++
++def _cash_history(short, s, d0, end):
++    start = dt.date(d0.year - 1, 1, 1)
++    rows = []
++    for k in range(1, d0.year - s.index[0].year + 1):
++        row = _path_observations(s, _years_back(start, k), _years_back(end, k),
++                                 f"{short} {d0.year - k}", d0.year - k, k)
++        if row:
++            rows.append(row)
++    return {"min_date": str(start), "current": _path_observations(
++        s, start, d0, f"{short} {d0.year}", d0.year, 0), "years": rows}
++
++
+ def build_forward(m: str, today: dt.date) -> dict:
+     """Path of the nearest unexpired HE contract of month `m` from today's date to its last trading day, as seen in
+     prior years (2026-11-24). For each prior contract of the same month (k years back) the anchor is the same
+@@ -787,6 +827,7 @@
+         **base, "status": "ok",
+         "anchor_date": str(d0), "anchor_price": round(p0, 3), "days_to_expiry": horizon, "n_days": n,
+         "years": years,
++        "history": _forward_history(m, cy, off, d0, cur),
+         "usd": stats(False), "pct": stats(True),
+         "expiry": {"usd": ex_usd, "pct": at_expiry(True),
+                    "implied_median": round(p0 + ex_usd["median"], 3) if ex_usd.get("n") else None,
+@@ -871,6 +912,7 @@
+         **base, "status": "ok",
+         "anchor_date": str(d0), "anchor_price": round(p0, 3), "last_trading_day": str(end),
+         "days_to_expiry": horizon, "n_days": n, "years": years,
++        "history": _cash_history(short, s, d0, end),
+         "usd": stats(False), "pct": stats(True), "markers": markers,
+         "expiry": {"years": [str(y) for y in med_y]}, "band_years": [str(y) for y in band_y],
+     }
