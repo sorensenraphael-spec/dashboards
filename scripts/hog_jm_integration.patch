@@ -1,0 +1,42 @@
+--- a/build_hog_spreads.py
++++ b/build_hog_spreads.py
+@@ -11,11 +11,12 @@
+ 
+ Method (as on the page footer):
+     - Spread = front minus back, $/cwt, on dates from 1 January of season year Y to the
+-      front leg's last trading day (in Y, or in Y+1 for G/J, G/M, K/M and M/Q).
++      front leg's last trading day (in Y, or in Y+1 for G/J, G/M, J/M, K/M and M/Q).
+         V/Z  HEV(Y)   - HEZ(Y)
+         Z/G  HEZ(Y)   - HEG(Y+1)
+         G/J  HEG(Y+1) - HEJ(Y+1)
+         G/M  HEG(Y+1) - HEM(Y+1)
++        J/M  HEJ(Y+1) - HEM(Y+1)
+         Z/J  HEZ(Y)   - HEJ(Y+1)
+         Z/M  HEZ(Y)   - HEM(Y+1)
+         K/M  HEK(Y+1) - HEM(Y+1)
+@@ -109,6 +110,9 @@
+ calendar-day offset from the anchor) with today's value + median. Years keyed by the anchor's calendar year.
+ Futures entries unchanged.
+ 
++2026-12-04: added J/M (HEJ(Y+1) - HEM(Y+1)), April minus June, through April expiry.
++Uses the existing joint-date settles, year overlays, seasonal band, median, and daily refresh.
++
+ Usage:
+     python build_hog_spreads.py            # writes dashboards/hog_spreads_seasonal.json
+     python build_hog_spreads.py --out X    # writes elsewhere (dry run / diff)
+@@ -138,6 +142,7 @@
+     "ZG": ("Z/G", "Z", 0, "G", 1),
+     "GJ": ("G/J", "G", 1, "J", 1),
+     "GM": ("G/M", "G", 1, "M", 1),   # added 2026-11-13
++    "JM": ("J/M", "J", 1, "M", 1),   # added 2026-12-04
+     "ZJ": ("Z/J", "Z", 0, "J", 1),   # added 2026-11-10
+     "ZM": ("Z/M", "Z", 0, "M", 1),
+     "KM": ("K/M", "K", 1, "M", 1),   # added 2026-11-20
+@@ -991,6 +996,7 @@
+         "source": "Norgate per-contract HE settles (HE-YYYYM)",
+         "notes": [
+             "Spread convention: front minus back ($/cwt).",
++            "J/M pair added 2026-12-04: HEJ(Y+1) - HEM(Y+1), April minus June of the following year, through April expiry.",
+             "Band = 25/50/75 percentile across last 5 prior calendar years.",
+             "Since 2026-11-05 band, median and pctile_10y_same_doy carry each prior year's last value over weekends and holidays (between its first and last value), in pairs, contracts and open_interest; series.years and series.current stay on trading days.",
+             "Median = 10-year median across last 10 prior calendar years.",
