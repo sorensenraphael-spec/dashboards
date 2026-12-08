@@ -12,7 +12,7 @@
     "source": "ECB daily reference rate",
     "units": "USD per EUR",
     "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
-    "lastObservation": "2026-12-04"
+    "lastObservation": "2026-12-07"
   },
   "us": {
     "requiredSource": "Actual same-delivery-year March Chicago SRW / KC HRW futures",
@@ -53,19 +53,19 @@
   "files": [
     {
       "file": "matif_march_contracts.csv",
-      "sha256": "682d87843e7c73ebe1fc5a05a7bb22ed072cb0caa5ef073c0f9f962f284bea84"
+      "sha256": "b95291a65a22f9f69fba87e643fb5dd504e096e13789c5c7254a81dd933b4000"
     },
     {
       "file": "eurusd_ecb.csv",
-      "sha256": "f34aa6dacb900c77ea4177b3fbbbd8f3e34224498292c9d05c86efe9eaf8c127"
+      "sha256": "3af1b734307c9ccf8f28d160eb2efda9f985e7438f3bdde65abd8374314c2b42"
     },
     {
       "file": "cbot_march_daily.csv",
-      "sha256": "67b422ad6adc099929d6182ab2090560d7fd44090003fdc0cc70a7ba94b92c3d"
+      "sha256": "3a028c3176e410874a689069abec3cfa9e399d4661cc130a9c2d7a3d4e069a88"
     },
     {
       "file": "kc_march_daily.csv",
-      "sha256": "d577e3fdc6f6baa48a1ceff0a9fb3f5ee1cde14830ab8a631e8ae83d8cfe5ba4"
+      "sha256": "4a6528cde937fab63c4a14ff0fdd456a13c181f991f18ba4d99d73b000559024"
     }
   ],
   "conversionSource": "https://www.cmegroup.com/trading/agricultural/files/AC-225_MetricGuide.pdf"
