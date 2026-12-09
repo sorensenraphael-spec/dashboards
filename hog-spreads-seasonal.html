@@ -155,6 +155,28 @@ body.fs-lock{overflow:hidden}
   </div>
 </div>
 
+<section id="negotiated-cash-seasonal" data-protected="true" data-section-id="hog-negotiated-seasonal">
+<div class="group-title">Negotiated cash hogs — seasonal price ($/cwt)<span class="src" id="negseason-through">loading…</span></div>
+<div class="cutbar">
+  <label for="negseason-year" class="lbl">Comparison year</label>
+  <select id="negseason-year" aria-label="Negotiated cash comparison year"></select>
+  <span class="subhead">Current and previous year always included · click legend to hide/show lines</span>
+</div>
+<div class="fwd-sum" id="negseason-summary"></div>
+<div class="section-grid">
+  <div class="chart-block" data-protected="true" data-section-id="hog-negotiated-full-year">
+    <h2>Negotiated cash — full year</h2>
+    <div id="chart-negseason" class="chart"></div>
+    <div id="stamp-negseason" class="stamp"></div>
+  </div>
+  <div class="chart-block" data-protected="true" data-section-id="hog-negotiated-nov-dec">
+    <h2>Negotiated cash — November–December</h2>
+    <div id="chart-negseason-zoom" class="chart"></div>
+    <div id="stamp-negseason-zoom" class="stamp"></div>
+  </div>
+</div>
+</section>
+
 <div class="group-title">Futures vs cash — contract minus index, contract minus cutout ($/cwt)<span class="src" id="basis-through">loading…</span></div>
 <div class="section-grid">
   <div class="chart-block" data-protected="true" data-section-id="hog-basis-index">
@@ -528,6 +550,15 @@ body.fs-lock{overflow:hidden}
   model, no fundamentals, and the ratios include unusual years (2020 sits in the April and May ranges). Futures minus
   estimate is what the contract prices above (or below) that normal seasonal path. The path chart draws the same
   calculation for every business day to the last listed contract.
+  <br><br>
+  <strong>Negotiated cash seasonality</strong> (written 2026-12-09). USDA national afternoon negotiated
+  carcass-base weighted average, purchase date, $/cwt (LM_HG203 / AMS 2513 through 2020; AMS 2675 from 2021).
+  Current year, previous year and an optional comparison year are calendar-aligned; 29 February is omitted.
+  The shaded range is the minimum to maximum of the previous five calendar years; the dashed reference is their
+  median. Reference curves carry the last price for at most four calendar days and require all five years.
+  Observed year lines use published prices without smoothing or extrapolation. This section has its own year
+  selector. Prices are distinct from the CME Index and slaughter-date net prices; USDA's negotiated/formula
+  classification changed in July 2017, affecting long-run comparisons.
   <br><br>
   <strong>Futures vs cash</strong> (written 2026-11-19). Each chart is one HE contract's settle minus the index (left) or
   minus the LM_PK602 carcass cutout (right), $/cwt, on days where both exist, with the same season windows, year-role
@@ -1515,6 +1546,137 @@ body.fs-lock{overflow:hidden}
     applyYears();
   }
 
+  // 2026-12-09: standalone negotiated cash seasonality, from the daily cash history.
+  // Reference = five previous calendar years; min/max + median, not the generic 25–75 band.
+  function renderNegotiatedSeasonal(data) {
+    const src = (data.forward_paths || {}).negotiated;
+    const tags = ["negseason", "negseason-zoom"];
+    if (!src || !src.history || !src.history.current) {
+      tags.forEach(tag => renderAwaiting("chart-" + tag));
+      document.getElementById("negseason-through").textContent = "awaiting negotiated cash history";
+      return;
+    }
+    const cy = Number((src.history_end || src.anchor_date || "").slice(0, 4));
+    const rows = [src.history.current, ...(src.history.years || [])];
+    const byYear = new Map();
+    // Keep only each row's own calendar year: path histories also contain the previous year.
+    rows.forEach(row => {
+      const year = Number(row.key);
+      const values = new Map();
+      (row.dates || []).forEach((date, i) => {
+        const v = row.values[i], md = date.slice(5);
+        if (Number(date.slice(0, 4)) === year && md !== "02-29" && Number.isFinite(v) && v > 0)
+          values.set(md, {date, value:v});
+      });
+      if (values.size) byYear.set(year, values);
+    });
+    if (!Number.isFinite(cy) || !byYear.has(cy)) {
+      tags.forEach(tag => renderAwaiting("chart-" + tag));
+      return;
+    }
+    // Non-leap display year aligns month/day, avoiding a one-day shift after February.
+    const grid = Array.from({length:365}, (_, i) =>
+      new Date(Date.UTC(2001, 0, i + 1)).toISOString().slice(0, 10));
+    const prior = Array.from({length:5}, (_, i) => cy - 5 + i);
+    const carried = prior.map(year => {
+      const obs = byYear.get(year) || new Map();
+      let last = null, lastDay = -Infinity;
+      return grid.map((date, i) => {
+        const p = obs.get(date.slice(5));
+        if (p) { last = p.value; lastDay = i; }
+        return i - lastDay <= 4 ? last : null;
+      });
+    });
+    const low = [], high = [], med = [];
+    grid.forEach((_, i) => {
+      const a = carried.map(v => v[i]);
+      if (a.every(Number.isFinite)) {
+        a.sort((a,b) => a-b); low.push(a[0]); med.push(a[2]); high.push(a[4]);
+      } else { low.push(null); med.push(null); high.push(null); }
+    });
+    const selector = document.getElementById("negseason-year");
+    const previous = selector.value;
+    const years = [...byYear.keys()].filter(y => y !== cy && y !== cy-1).sort((a,b) => b-a);
+    selector.replaceChildren(new Option("None", ""), ...years.map(y => new Option(String(y), String(y))));
+    selector.value = years.includes(Number(previous)) ? previous :
+      (selector.dataset.initialized ? "" : (years.includes(2016) ? "2016" : ""));
+    selector.dataset.initialized = "true";
+    const label = prior[0] + "–" + prior[4];
+    const last = [...byYear.get(cy).values()].sort((a,b) => a.date.localeCompare(b.date)).at(-1);
+    const change = Number.isFinite(src.daily_change) ? " · day " + fmtNum(src.daily_change, 2) : "";
+    document.getElementById("negseason-through").textContent = "USDA national PM · through " + last.date;
+    document.getElementById("negseason-summary").textContent =
+      "Latest: $" + last.value.toFixed(2) + "/cwt" + change +
+      (Number.isFinite(src.head_count) ? " · " + src.head_count.toLocaleString("en-US") + " head" : "") +
+      " · Negotiated carcass-base price, purchase date";
+    tags.forEach(tag => {
+      document.getElementById("stamp-" + tag).textContent =
+        label + " min–max range and median · daily prices, no smoothing · reference carry ≤4 calendar days; all five years required";
+    });
+    function draw() {
+      const comparison = Number(selector.value);
+      const draws = [
+        {year:cy-1, color:"#49b7c7", width:1.7},
+        ...(byYear.has(comparison) ? [{year:comparison, color:"#e4a357", width:1.8, dash:"dash"}] : []),
+        {year:cy, color:"#8dbbff", width:2.8}
+      ];
+      tags.forEach((tag, index) => {
+        const zoom = index === 1;
+        // Slice zoom traces themselves, so its y-axis fits November–December prices.
+        const first = zoom ? "11-01" : "01-01";
+        const indices = grid.map((date,i) => i).filter(i => grid[i].slice(5) >= first);
+        const xs = indices.map(i => grid[i]);
+        const traces = [
+          {x:xs,y:indices.map(i=>low[i]),type:"scatter",mode:"lines",line:{width:0},
+            showlegend:false,hoverinfo:"skip",connectgaps:false,legendgroup:"range"},
+          {x:xs,y:indices.map(i=>high[i]),type:"scatter",mode:"lines",line:{width:0},
+            fill:"tonexty",fillcolor:"rgba(160,176,196,0.17)",name:label+" range",
+            hoverinfo:"skip",connectgaps:false,legendgroup:"range"},
+          {x:xs,y:indices.map(i=>med[i]),type:"scatter",mode:"lines",
+            line:{color:"#aab1bf",width:1.8,dash:"dash"},name:label+" median",connectgaps:false,
+            hovertemplate:"%{x|%d %b}<br>5y median: $%{y:.2f}/cwt<extra></extra>"}
+        ];
+        draws.forEach(draw => {
+          const obs = byYear.get(draw.year);
+          if (!obs) return;
+          const points = [...obs.values()].filter(p=>p.date.slice(5)>=first)
+            .sort((a,b)=>a.date.localeCompare(b.date));
+          if (!points.length) return;
+          traces.push({x:points.map(p=>"2001-"+p.date.slice(5)),y:points.map(p=>p.value),
+            customdata:points.map(p=>p.date),type:"scatter",mode:"lines",name:String(draw.year),
+            line:{color:draw.color,width:draw.width,dash:draw.dash||"solid"},
+            connectgaps:false,hovertemplate:"%{customdata}<br>$%{y:.2f}/cwt<extra>%{fullData.name}</extra>"});
+        });
+        if (last.date.slice(5) >= first) traces.push({
+          x:["2001-"+last.date.slice(5)],y:[last.value],type:"scatter",mode:"markers",
+          marker:{size:6,color:"#8dbbff"},showlegend:false,hoverinfo:"skip"
+        });
+        const expiry = (src.markers || []).find(m =>
+          (m.last_trading_day || "").startsWith(cy+"-12-"));
+        const layout = {
+          ...CHART_LAYOUT_BASE,margin:{l:54,r:14,t:8,b:36},
+          xaxis:{...CHART_LAYOUT_BASE.xaxis,range:["2001-"+first,"2001-12-31"],
+            tickformat:zoom?"%d %b":"%b",dtick:zoom?1209600000:"M1",tick0:"2001-11-01"},
+          yaxis:{...CHART_LAYOUT_BASE.yaxis,title:{text:"USD / carcass cwt",font:{size:10}}},
+          legend:{...CHART_LAYOUT_BASE.legend,font:{size:10}},
+          uirevision:"negotiated-"+cy+"-"+selector.value,
+          shapes:[],annotations:[]
+        };
+        if (zoom && expiry) {
+          const x="2001-"+expiry.last_trading_day.slice(5);
+          layout.shapes.push({type:"line",xref:"x",yref:"paper",x0:x,x1:x,y0:0,y1:1,
+            line:{color:"#9b9b8b",width:1,dash:"dot"}});
+          layout.annotations.push({x,y:1,xref:"x",yref:"paper",text:cy+" Dec expiry",
+            showarrow:false,yanchor:"bottom",font:{size:9,color:"#aaa99d"}});
+        }
+        Plotly.react("chart-"+tag,traces,layout,{responsive:true,displaylogo:false,
+          modeBarButtonsToRemove:["lasso2d","select2d"]});
+      });
+    }
+    selector.onchange = draw;
+    draw();
+  }
+
   function renderCash(data) {
     const e = data.index_estimates || {};
     document.getElementById("index-through").textContent =
@@ -1565,6 +1727,8 @@ body.fs-lock{overflow:hidden}
       renderChart("oi-" + tag, OI[tag], data, "contracts");
     }
     renderDrivers(data);
+    try { renderNegotiatedSeasonal(data); }
+    catch (err) { console.warn("negotiated cash seasonal:", err); }
     try { renderCash(data); }   // 2026-11-19
     catch (err) { console.warn("cash index sections:", err); }
     try { renderIndexByExpiry(data); }
