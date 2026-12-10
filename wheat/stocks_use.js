@@ -63,7 +63,8 @@ try{
   for(const {p,chart,caption} of cards){
    const rows=p.records.filter(r=>r.week===w&&(kind==='old'||r.new!==null)).map(r=>({...r,x:kind==='old'?r.old:kind==='new'?r.new:r.old-r.new}));
    let hist=rows.filter(r=>r.year<yr&&selected.has(r.year));
-   const latest=p.records.filter(r=>r.year===yr).sort((a,b)=>a.week-b.week).at(-1);
+   const latestPrice=p.records.filter(r=>r.year===yr).sort((a,b)=>a.week-b.week).at(-1);
+   const latest=latestPrice?{...latestPrice,...(p.latestBalance||{})}:null;
    const fixed=point.value==='fixed';
    const cur=fixed?(latest&&(kind==='old'||latest.new!==null)?{...latest,x:kind==='old'?latest.old:kind==='new'?latest.new:latest.old-latest.new}:null):rows.find(r=>r.year===yr);
    const fit=regression(hist,model.value),traces=[];
@@ -74,9 +75,9 @@ try{
    const expected=cur&&fit?fit.predict(cur.x):null;
    const extrap=cur&&hist.length&&(cur.x<Math.min(...hist.map(r=>r.x))||cur.x>Math.max(...hist.map(r=>r.x)));
    Plotly.react(chart,traces,{paper_bgcolor:'#141821',plot_bgcolor:'#141821',font:{family:'system-ui',color:'#b7c0cc',size:12},margin:{l:65,r:18,t:10,b:85},xaxis:{title:xlabel,gridcolor:'#252c37'},yaxis:{title:'Old minus new (c/bu)',gridcolor:'#252c37',zerolinecolor:'#596372'},legend:{orientation:'h',y:-.25},annotations:traces.length?[]:[{text:'No matched observations for this week',xref:'paper',yref:'paper',x:.5,y:.5,showarrow:false}]},{responsive:true,displaylogo:false});
-   caption.textContent=p.balance+' | n='+hist.length+(fit?' | R² '+fmt(fit.r2,2)+' | '+fit.name+' | LOYO RMSE '+fmt(fit.cv,1)+' c/bu':'')+(cur?' | '+(fixed?'Fixed latest week '+cur.date:yr+' selected week')+': '+fmt(cur.x,2)+(kind==='gap'?' pp':'%')+', '+fmt(cur.spread)+' c/bu (WASDE '+cur.report+')':' | Current crop unavailable')+(expected!==null?' | Fitted '+fmt(expected)+' c/bu | residual '+fmt(cur.spread-expected)+' c/bu':'')+(extrap?' | Outside historical S/U range':'');
+   caption.textContent=p.balance+' | n='+hist.length+(fit?' | R² '+fmt(fit.r2,2)+' | '+fit.name+' | LOYO RMSE '+fmt(fit.cv,1)+' c/bu':'')+(cur?' | '+(fixed?'Latest available price week '+cur.date+' (independent of WASDE date)':yr+' selected week')+': '+fmt(cur.x,2)+(kind==='gap'?' pp':'%')+', '+fmt(cur.spread)+' c/bu (WASDE '+cur.report+')':' | Current crop unavailable')+(expected!==null?' | Fitted '+fmt(expected)+' c/bu | residual '+fmt(cur.spread-expected)+' c/bu':'')+(extrap?' | Outside historical S/U range':'');
   }
  }
- week.onchange=mode.onchange=point.onchange=model.onchange=render;ref.onchange=resetYears;el('su-status').textContent='Latest WASDE in archive: '+data.lastWasde;render();
+ week.onchange=mode.onchange=point.onchange=model.onchange=render;ref.onchange=resetYears;el('su-status').textContent='Latest WASDE available: '+data.lastWasde;render();
 }catch(e){el('su-status').textContent='Stocks/use data unavailable: '+e.message;}
 })();
