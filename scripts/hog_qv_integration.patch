@@ -1,0 +1,30 @@
+--- a/build_hog_spreads.py
++++ b/build_hog_spreads.py
+@@ -13,3 +13,3 @@
+     - Spread = front minus back, $/cwt, on dates from 1 January of season year Y to the
+-      front leg's last trading day (in Y, or in Y+1 for G/J, G/M, J/M, K/M and M/Q).
++      front leg's last trading day (in Y, or in Y+1 for G/J, G/M, J/M, K/M, M/Q and Q/V).
+         V/Z  HEV(Y)   - HEZ(Y)
+@@ -23,2 +23,3 @@
+         M/Q  HEM(Y+1) - HEQ(Y+1)
++        Q/V  HEQ(Y+1) - HEV(Y+1)
+     - Band = 25/50/75 percentile across the last 5 prior calendar years at
+@@ -115,2 +116,5 @@
+
++2026-12-16: added Q/V (HEQ(Y+1) - HEV(Y+1)) through August expiry.
++The October outright chart and V/Z continue to use HEV(Y).
++
+ Usage:
+@@ -149,2 +153,3 @@
+     "MQ": ("M/Q", "M", 1, "Q", 1),   # added 2026-10-30
++    "QV": ("Q/V", "Q", 1, "V", 1),   # August and October of the same delivery year
+ }
+@@ -998,2 +1003,3 @@
+             "Spread convention: front minus back ($/cwt).",
++            "Q/V uses August minus October of the same delivery year (Y+1), from the first joint settlement through August expiry.",
+             "J/M pair added 2026-12-04: HEJ(Y+1) - HEM(Y+1), April minus June of the following year, through April expiry.",
+@@ -1011,3 +1017,3 @@
+             "M/Q pair added 2026-10-30: HEM(Y+1) - HEQ(Y+1). The Q contract lists around mid-April of year Y, so the series and band start there.",
+-            "Season windows (2026-10-30): each block runs from 1 January of season_year to the front leg's last trading day (season_end), which for G/J, M/Q and the Feb/Apr/Jun/Aug legs falls in the next year; series.doy counts days from 1 January and can exceed 365. The current season is the nearest unexpired front leg; a completed season stays up until the next opens.",
++            "Season windows (2026-10-30): each block runs from 1 January of season_year to the front leg's last trading day (season_end), which for G/J, G/M, J/M, K/M, M/Q, Q/V and the Feb/Apr/Jun/Aug legs falls in the next year; series.doy counts days from 1 January and can exceed 365. The current season is the nearest unexpired front leg; a completed season stays up until the next opens.",
+             "cash_index / basis_index / basis_cutout / index_estimates (2026-11-19): CME Lean Hog Index from Norgate $LH, extended past Norgate's last date with a USDA LM_HG201 replica (two-day weighted net price of Prod. Sold Negotiated + Swine or Pork Market Formula + Negotiated Formula) when it matches Norgate on the overlap; index dated by its later slaughter day. Basis = HE settle minus the index / minus the LM_PK602 carcass cutout, $/cwt, same year-role convention as contracts, months G J K M N Q V Z. Estimates = latest index x median over the 10 most recent years of index(equivalent date) / index(same calendar day as the latest index); next index keeps the known later day at its own price and applies the seasonal one-day change to the new day.",

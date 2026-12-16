@@ -6,7 +6,7 @@
 <meta http-equiv="refresh" content="900">
 <meta http-equiv="cache-control" content="no-store">
 <meta http-equiv="pragma" content="no-cache">
-<title>Hog spreads seasonal — HE V/Z, Z/G, G/J, G/M, J/M, Z/J, Z/M, K/M, M/Q</title>
+<title>Hog spreads seasonal — HE V/Z, Z/G, G/J, G/M, J/M, Z/J, Z/M, K/M, M/Q, Q/V</title>
 <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
 <style>
 :root {
@@ -92,7 +92,7 @@ body.fs-lock{overflow:hidden}
 <header>
   <div>
     <h1>Hog spreads · seasonal</h1>
-    <div class="subhead">HE V/Z · Z/G · G/J · G/M · J/M · Z/J · Z/M · K/M · M/Q &nbsp;·&nbsp; front minus back ($/cwt)</div>
+    <div class="subhead">HE V/Z · Z/G · G/J · G/M · J/M · Z/J · Z/M · K/M · M/Q · Q/V &nbsp;·&nbsp; front minus back ($/cwt)</div>
   </div>
   <div>
     <a class="hub-link" href="index.html">← hub</a>
@@ -328,6 +328,11 @@ body.fs-lock{overflow:hidden}
     <div id="chart-MQ" class="chart"></div>
     <div class="stamp" id="stamp-MQ">data through: —</div>
   </div>
+  <div class="chart-block" id="hog-spread-QV" data-protected="true" data-section-id="hog-spread-QV">
+    <h2>Q/V &nbsp; Aug/Oct &nbsp; HEQ(Y+1) - HEV(Y+1)</h2>
+    <div id="chart-QV" class="chart"></div>
+    <div class="stamp" id="stamp-QV">data through: —</div>
+  </div>
 </div>
 
 <div class="group-title">Pork cutout &amp; primals ($/cwt)<span class="src" id="cutout-through">loading…</span></div>
@@ -486,7 +491,7 @@ body.fs-lock{overflow:hidden}
 
 <div class="footer">
   <strong>Method.</strong> Front-minus-back spread ($/cwt) computed from Norgate per-contract HE daily settles
-  (<code>HE-YYYYM</code>). Each chart runs from 1 January of the season year to the front leg's last trading day, which for G/J, G/M, J/M, K/M and M/Q
+  (<code>HE-YYYYM</code>). Each chart runs from 1 January of the season year to the front leg's last trading day, which for G/J, G/M, J/M, K/M, M/Q and Q/V
   falls in the following year (since 2026-10-30; before that every chart stopped at 31 December). Prior seasons are
   aligned by days from 1 January of their own year. The chart shows the season whose front leg is nearest to expiry;
   a completed season (V/Z after mid-October) stays up until the next one opens on 1 January. Seasonal band uses 25/50/75 percentile
@@ -502,6 +507,7 @@ body.fs-lock{overflow:hidden}
   J/M (added 2026-12-04) is April minus June, both of year Y+1, through the April contract's expiry.
   K/M (added 2026-11-20) is May minus June, both of year Y+1, through the May contract's expiry. Norgate's May lean hog
   contract starts with HEK2002, so K/M year boxes begin at 2001; band and median use the same last 5 / last 10 years.
+  Q/V is August minus October of the same delivery year (Y+1). It runs from the first joint settlement through August expiry.
   The current-year overlay is this year's actual spread. Expiry handoff: near-leg last trading day is the 10th business
   day of the contract month (CME rule); the summary column shows calendar days from the last available settle.
   <br><br>
@@ -520,8 +526,8 @@ body.fs-lock{overflow:hidden}
   <br><br>
   <strong>Underlying contracts</strong> (written 2026-10-28; August leg added 2026-10-30). The six legs of the spreads as outright settles
   ($/cwt) on the same calendar axis and with the same year-role convention: in year Y the October and December
-  charts show HEV(Y) and HEZ(Y), the February, April, June and August charts show the next year's contracts, so each line
-  is the contract the spreads below it are made of. The August contract lists in mid-April of the prior year, so the
+  charts show HEV(Y) and HEZ(Y). The February, April, June and August charts show the next year's contracts.
+  Q/V uses the following October, HEV(Y+1). The August contract lists in mid-April of the prior year, so the
   M/Q spread and the August chart start there, and each contract chart runs to that contract's own last trading
   day. Band, median and year overlays follow the spread rules; the
   stamp shows the last settle, its 10-year same-day percentile and the 30-day change. Levels are nominal.
@@ -615,7 +621,7 @@ body.fs-lock{overflow:hidden}
 
 <script>
 (function () {
-  const PAIR_TAGS = ["VZ", "ZG", "GJ", "GM", "JM", "ZJ", "ZM", "KM", "MQ"];   // MQ added 2026-10-30; ZJ 2026-11-10; GM 2026-11-13; KM 2026-11-20; JM 2026-12-04
+  const PAIR_TAGS = ["VZ", "ZG", "GJ", "GM", "JM", "ZJ", "ZM", "KM", "MQ", "QV"];   // MQ added 2026-10-30; ZJ 2026-11-10; GM 2026-11-13; KM 2026-11-20; JM 2026-12-04; QV 2026-12-16
   const CONTRACT_TAGS = ["V", "Z", "G", "J", "M", "Q"];   // outright legs, added 2026-10-28; Q 2026-10-30
   const CUTOUT_TAGS = ["carcass", "loin", "butt", "picnic", "rib", "ham", "belly"];
   const VOLUME_TAGS = ["loin", "butt", "picnic", "rib", "ham", "belly"];
@@ -662,11 +668,12 @@ body.fs-lock{overflow:hidden}
       if (!p) continue;
       const s = p.summary || {};
       const pctCls = pctClass(s.pctile_10y_same_doy);
+      const digits = tag === "QV" ? 3 : 2;  // Keep the full 0.025 tick for Aug/Oct.
       const tr = document.createElement("tr");
       tr.innerHTML = `<td class="pair">${p.name || tag}</td>
-        <td class="num">${fmtNum(s.current)}</td>
+        <td class="num">${fmtNum(s.current, digits)}</td>
         <td class="num ${pctCls}">${s.pctile_10y_same_doy != null ? fmtNumUnsigned(s.pctile_10y_same_doy, 1) + "%" : "—"}</td>
-        <td class="num">${fmtNum(s.change_30d)}</td>
+        <td class="num">${fmtNum(s.change_30d, digits)}</td>
         <td class="num">${s.days_to_front_expiry != null ? s.days_to_front_expiry : "—"}</td>
         <td class="num">${s.last_settle_date || "—"}</td>`;
       tbody.appendChild(tr);
@@ -1905,7 +1912,7 @@ body.fs-lock{overflow:hidden}
 
 <!--
 PROTECTED_SECTIONS: hog-spreads-summary, hog-spread-VZ, hog-spread-ZG,
-                     hog-spread-GJ, hog-spread-GM, hog-spread-JM, hog-spread-ZJ, hog-spread-ZM, hog-spread-KM, hog-spread-MQ, hog-spreads-drivers
+                     hog-spread-GJ, hog-spread-GM, hog-spread-JM, hog-spread-ZJ, hog-spread-ZM, hog-spread-KM, hog-spread-MQ, hog-spread-QV, hog-spreads-drivers
 Preservation guard: the refresh workflow MUST retain any element with
 `data-protected="true"` and its `data-section-id`. See
 dashboard_refresh.py / dashboard_stubs_build.py.
