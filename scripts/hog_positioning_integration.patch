@@ -1,0 +1,26 @@
+--- a/build_hog_spreads.py
++++ b/build_hog_spreads.py
+@@ -118,2 +118,5 @@
+ The October outright chart and V/Z continue to use HEV(Y).
++
++2026-12-17: CFTC Lean Hogs disaggregated Managed Money by position date.
++Futures only and futures + options keep separate histories and open interest.
+
+@@ -980,5 +983,8 @@
+     drivers: list = []
++    previous_positioning = None
+     if OUT.exists():
+         try:
+-            drivers = json.loads(OUT.read_text(encoding="utf-8")).get("drivers_priors", [])
++            previous = json.loads(OUT.read_text(encoding="utf-8"))
++            drivers = previous.get("drivers_priors", [])
++            previous_positioning = previous.get("positioning")
+         except Exception as e:
+@@ -986,2 +992,3 @@
+
++    from hog_positioning import build_positioning
+     payload = {
+@@ -1024,2 +1031,3 @@
+     }
++    payload["positioning"] = build_positioning(today, previous_positioning)
+     tmp = args.out.with_suffix(".json.tmp")

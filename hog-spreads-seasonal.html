@@ -85,6 +85,24 @@ body.fs-lock{overflow:hidden}
 .chart-block.fs-open .chart{flex:1 1 auto;height:auto;min-height:0;cursor:default}
 .chart-block.fs-open .fs-btn{top:10px;bottom:auto;font-size:12px;padding:5px 10px}
 .chart-block.fs-open .block-head,.chart-block.fs-open>h2{padding-right:90px}
+#hog-positioning{scroll-margin-top:var(--picker-height,160px)}
+#hog-positioning .unit-toggle{margin-left:0}
+#hog-positioning .chart-block{min-width:0}
+#hog-positioning .stamp{padding-right:34px;line-height:1.5}
+#hog-positioning .fwd-sum{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 14px}
+#hog-positioning .fwd-sum strong{font-size:22px;font-weight:600;color:#ff887e}
+#hog-positioning .fwd-sum span{white-space:nowrap}
+#hog-positioning .subhead{line-height:1.5}
+#hog-positioning .group-title .src{display:inline-block;margin:4px 0 0 6px;line-height:1.5}
+#hog-positioning .cutbar{gap:8px 12px}
+#hog-positioning .cutbar button{padding:6px 10px}
+#hog-positioning .chart-block h2{color:#c2c9d6}
+@media(max-width:700px){
+  body:has(#hog-positioning:target) #year-picker{max-height:96px;overflow-y:auto}
+  #hog-positioning .group-title .src{display:block;margin-left:0}
+  #hog-positioning .chart:not(.fs-open .chart){height:295px}
+}
+
 </style>
 </head>
 <body>
@@ -95,6 +113,7 @@ body.fs-lock{overflow:hidden}
     <div class="subhead">HE V/Z · Z/G · G/J · G/M · J/M · Z/J · Z/M · K/M · M/Q · Q/V &nbsp;·&nbsp; front minus back ($/cwt)</div>
   </div>
   <div>
+    <a class="hub-link" href="#hog-positioning">Positioning</a>
     <a class="hub-link" href="index.html">← hub</a>
     <span class="subhead" id="data-through" style="margin-left:16px">loading…</span>
   </div>
@@ -280,6 +299,36 @@ body.fs-lock{overflow:hidden}
     <div class="stamp" id="stamp-oi-Q">data through: —</div>
   </div>
 </div>
+
+<section id="hog-positioning" data-protected="true" data-section-id="hog-positioning" aria-labelledby="cot-title">
+  <div class="group-title" id="cot-title">Managed Money positioning <span class="src" id="cot-through" aria-live="polite">Loading CFTC reports…</span></div>
+  <div class="cutbar">
+    <label class="lbl" for="cot-report">CFTC report</label>
+    <select id="cot-report">
+      <option value="futures">Futures only</option>
+      <option value="combined">Futures + options</option>
+    </select>
+    <div class="unit-toggle" role="group" aria-label="Position units">
+      <button type="button" class="on" aria-pressed="true" id="cot-count">Contracts</button>
+      <button type="button" aria-pressed="false" id="cot-pct">% of open interest</button>
+    </div>
+    <span class="subhead" id="cot-history"></span>
+  </div>
+  <div class="section-grid">
+    <div class="chart-block" data-protected="true" data-section-id="hog-mm-net">
+      <h2>Net positioning</h2>
+      <div id="sum-mm-net" class="fwd-sum"></div>
+      <div id="chart-mm-net" class="chart" aria-label="Managed Money net positioning by month"></div>
+      <div class="stamp">Long minus short across all lean hog maturities</div>
+    </div>
+    <div class="chart-block" data-protected="true" data-section-id="hog-mm-spread">
+      <h2>Spreading positions</h2>
+      <div id="sum-mm-spread" class="fwd-sum"></div>
+      <div id="chart-mm-spread" class="chart" aria-label="Managed Money spreading positions by month"></div>
+      <div class="stamp">Matched longs and shorts counted once across all maturities</div>
+    </div>
+  </div>
+</section>
 
 <div class="group-title">Spreads — front minus back ($/cwt)</div>
 <div class="section-grid">
@@ -1555,6 +1604,142 @@ body.fs-lock{overflow:hidden}
 
   // 2026-12-09: standalone negotiated cash seasonality, from the daily cash history.
   // Reference = five previous calendar years; min/max + median, not the generic 25–75 band.
+  function renderPositioning(data) {
+    const section = document.getElementById("hog-positioning");
+    const picker = document.getElementById("year-picker");
+    // Allow direct links to clear the sticky year picker, including on phones.
+    function placeSection() {
+      if (location.hash === "#hog-positioning" && picker.scrollHeight > picker.clientHeight)
+        picker.scrollTop = picker.scrollHeight;
+      section.style.setProperty("--picker-height", (picker.offsetHeight + 10) + "px");
+    }
+    placeSection();
+    if (window.ResizeObserver) new ResizeObserver(placeSection).observe(picker);
+    const select = document.getElementById("cot-report");
+    const stamp = document.getElementById("cot-through");
+    const history = document.getElementById("cot-history");
+    const countBtn = document.getElementById("cot-count");
+    const pctBtn = document.getElementById("cot-pct");
+    const reports = data.positioning || {};
+    const tags = ["mm-net", "mm-spread"];
+    const day = 86400000;
+    // A leap-year axis keeps every actual report date, including 29 February.
+    const grid = Array.from({length:366}, (_,i) =>
+      new Date(Date.UTC(2000, 0, i+1)).toISOString().slice(0,10));
+    let pct = false;
+    function draw() {
+      countBtn.classList.toggle("on", !pct);
+      pctBtn.classList.toggle("on", pct);
+      countBtn.setAttribute("aria-pressed", String(!pct));
+      pctBtn.setAttribute("aria-pressed", String(pct));
+      const report = reports[select.value];
+      const rows = report && report.rows;
+      if (!rows || !rows.length) {
+        stamp.textContent = "CFTC history unavailable";
+        history.textContent = "";
+        tags.forEach(tag => {
+          delete YEAR_TRACES[tag];
+          document.getElementById("sum-"+tag).replaceChildren();
+          Plotly.purge("chart-"+tag);
+          renderAwaiting("chart-"+tag);
+        });
+        return;
+      }
+      const last = rows.at(-1), prev = rows.at(-2);
+      const cy = Number(last.date.slice(0,4));
+      const byYear = new Map();
+      for (const row of rows) {
+        const key = row.date.slice(0,4);
+        if (!byYear.has(key)) byYear.set(key, []);
+        byYear.get(key).push(row);
+      }
+      const warning = report.status === "cached" ? " · cached, refresh failed" :
+        (Date.now()-Date.parse(last.date) > 11*day ? " · delayed" : "");
+      stamp.style.color = warning ? "var(--stale)" : "";
+      stamp.textContent = "CFTC · as of " + last.date + " · OI " + last.oi.toLocaleString("en-US") + warning;
+      history.textContent = "Use the year picker for overlays from " + rows[0].date.slice(0,4) +
+        " · Each historical reference uses the latest report on or up to 7 days before that date.";
+      // As-of references only. Use up to seven days of carry across New Year,
+      // never a subsequent observation or a second weight for a busy week.
+      const refs = Array.from({length:10}, (_,k) => {
+        let j = -1;
+        return grid.map(date => {
+          const target = shiftPathDate(date, cy-1-k-2000);
+          while (j+1 < rows.length && rows[j+1].date <= target) j++;
+          return j >= 0 && Date.parse(target)-Date.parse(rows[j].date) <= 7*day ? rows[j] : null;
+        });
+      });
+      const format = (v, delta=false) => {
+        if (!Number.isFinite(v)) return "—";
+        const sign = delta && v > 0 ? "+" : "";
+        return sign + (pct ? v.toFixed(2) + (delta ? " pp" : "%") : Math.round(v).toLocaleString("en-US"));
+      };
+      const hover = pct ? "%{y:.2f}%" : "%{y:,.0f}";
+      tags.forEach(tag => {
+        const el = document.getElementById("chart-"+tag);
+        if (!el.data) el.replaceChildren();
+        const value = r => {
+          const n = tag === "mm-net" ? r.long-r.short : r.spread;
+          return pct ? n*100/r.oi : n;
+        };
+        const low = [], high = [], median = [];
+        grid.forEach((_,i) => {
+          const ten = refs.map(series => series[i]);
+          const five = ten.slice(0,5);
+          const band = five.every(Boolean) ? five.map(value) : [];
+          low.push(pathQuantile(band, .25));
+          high.push(pathQuantile(band, .75));
+          median.push(ten.every(Boolean) ? pathQuantile(ten.map(value), .5) : null);
+        });
+        const baseline = median[grid.indexOf("2000-"+last.date.slice(5))];
+        const change = prev ? value(last)-value(prev) : null;
+        const summary = document.getElementById("sum-"+tag);
+        summary.replaceChildren();
+        for (const [node, label] of [["strong",format(value(last))],
+              ["span",format(change,true) + (prev ? " vs " + prev.date : "")],
+              ["span","10y median " + format(baseline)]]) {
+          const part = document.createElement(node);
+          part.textContent = label;
+          summary.appendChild(part);
+        }
+        const traces = [
+          {x:grid, y:low, mode:"lines", line:{width:0}, hoverinfo:"skip", showlegend:false, legendgroup:"band"},
+          {x:grid, y:high, mode:"lines", line:{width:0}, hoverinfo:"skip", fill:"tonexty",
+           fillcolor:"rgba(107,133,183,0.26)", name:"5y 25–75%", legendgroup:"band"},
+          {x:grid, y:median, mode:"lines", name:"10y median", line:{color:"#a3b9db", width:1.7, dash:"dot"},
+           hovertemplate:"%{x|%d %b}<br>10y median "+hover+"<extra></extra>"}
+        ];
+        const indices = {};
+        for (const [year, obs] of byYear) {
+          const current = Number(year) === cy;
+          if (!current) indices[year] = traces.length;
+          traces.push({
+            x:obs.map(r => "2000-"+r.date.slice(5)), y:obs.map(value), customdata:obs.map(r => r.date),
+            mode:current ? "lines+markers" : "lines", name:year, visible:current || SELECTED.has(year),
+            line:{color:current ? "#ff887e" : yearColor(year), width:current ? 2.6 : 1.4},
+            marker:current ? {size:obs.map(r => r === last ? 7 : 3),color:"#ff887e"} : {},
+            hovertemplate:"%{customdata}<br>"+hover+"<extra></extra>"
+          });
+        }
+        YEAR_TRACES[tag] = indices;
+        Plotly.react(el, traces, {
+          ...CHART_LAYOUT_BASE, margin:{l:pct?53:66,r:14,t:8,b:34},
+          xaxis:{...CHART_LAYOUT_BASE.xaxis, range:["2000-01-01","2000-12-31"],
+            tickformat:"%b", dtick:el.clientWidth < 450 ? "M2" : "M1", tick0:"2000-01-01"},
+          yaxis:{...CHART_LAYOUT_BASE.yaxis, title:null, tickformat:pct?".1f":",.0f",
+            ticksuffix:pct?"%":"", zeroline:tag === "mm-net", nticks:7},
+          legend:{...CHART_LAYOUT_BASE.legend,traceorder:"normal"},
+          uirevision:tag+select.value+pct
+        }, {responsive:true,displaylogo:false,modeBarButtonsToRemove:["lasso2d","select2d"]});
+      });
+    }
+    select.onchange = draw;
+    countBtn.onclick = () => { pct=false; draw(); };
+    pctBtn.onclick = () => { pct=true; draw(); };
+    draw();
+    if (location.hash === "#hog-positioning") requestAnimationFrame(() => section.scrollIntoView());
+  }
+
   function renderNegotiatedSeasonal(data) {
     const src = (data.forward_paths || {}).negotiated;
     const tags = ["negseason", "negseason-zoom"];
@@ -1734,6 +1919,8 @@ body.fs-lock{overflow:hidden}
       renderChart("oi-" + tag, OI[tag], data, "contracts");
     }
     renderDrivers(data);
+    try { renderPositioning(data); }
+    catch (err) { console.warn("CFTC positioning", err); }
     try { renderNegotiatedSeasonal(data); }
     catch (err) { console.warn("negotiated cash seasonal:", err); }
     try { renderCash(data); }   // 2026-11-19
