@@ -33,39 +33,39 @@
       {
         "market": "cbot",
         "file": "cbot_march_daily.csv",
-        "sha256": "ecfee10c29197c169d5872c09c6557f94a75bc46002d175e2ced5a080144a40a"
+        "sha256": "96a8d659f252122e9a1a2d8be840e10589290a95acf087f832d62937070dd5fd"
       },
       {
         "market": "kc",
         "file": "kc_march_daily.csv",
-        "sha256": "1f4fd20aca9889e68f0cbde0c9a56182024d0185c3a3b8ae9d0a9c2396b2b54a"
+        "sha256": "b11f0882084cd903e7ab03f99e250ba1deb68af1a9d40b98dda4319801215eb9"
       }
     ],
     "volumeOpenInterestNote": "Latest vendor volume/open-interest fields may lag; reported zero values are retained and do not establish inactivity.",
     "importedAt": "2026-11-20T18:26:44+00:00",
     "dailyUpdate": "Norgate individual March settlement; 14 calendar day revision overlap",
-    "lastUpdateAt": "2026-12-19T07:06:22.491330+00:00",
+    "lastUpdateAt": "2026-12-22T07:03:04.915762+00:00",
     "latestTradeDates": {
-      "cbot": "2026-12-18",
-      "kc": "2026-12-18"
+      "cbot": "2026-12-21",
+      "kc": "2026-12-21"
     }
   },
   "files": [
     {
       "file": "matif_march_contracts.csv",
-      "sha256": "b2eaa2320e16c9f7f6c253cdd1c7e57403e83bebd403478c859711e3de6d6a7f"
+      "sha256": "d48b32667ceb3d0d4a28a3e43c2957b44c9edb8714b875dd3c535fe1ff48bbbb"
     },
     {
       "file": "eurusd_ecb.csv",
-      "sha256": "7be68f434548cc7ebc2e9b8aa62ec5c2ee1a7e2f39045783a5776107cac74943"
+      "sha256": "1babec1c0989edd73560f07cc63e2c4da16c48e1099bc3a7e79e2fc432e7be43"
     },
     {
       "file": "cbot_march_daily.csv",
-      "sha256": "ecfee10c29197c169d5872c09c6557f94a75bc46002d175e2ced5a080144a40a"
+      "sha256": "7de2062694960756e0d393c86452d3de500d007d56ed446ff475f71d68937a80"
     },
     {
       "file": "kc_march_daily.csv",
-      "sha256": "1f4fd20aca9889e68f0cbde0c9a56182024d0185c3a3b8ae9d0a9c2396b2b54a"
+      "sha256": "4ee3d567f58d9b074787b513939165a2317938a764f154a2587f94dc0fb9bcf7"
     }
   ],
   "conversionSource": "https://www.cmegroup.com/trading/agricultural/files/AC-225_MetricGuide.pdf"
