@@ -12,7 +12,7 @@
     "source": "ECB daily reference rate",
     "units": "USD per EUR",
     "url": "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-hist.zip",
-    "lastObservation": "2026-12-18"
+    "lastObservation": "2026-12-21"
   },
   "us": {
     "requiredSource": "Actual same-delivery-year March Chicago SRW / KC HRW futures",
@@ -53,11 +53,11 @@
   "files": [
     {
       "file": "matif_march_contracts.csv",
-      "sha256": "41f5b97d99fdf0ab6d4d9bf036596797fcbade07f391c8ae2c25a324cfe46be6"
+      "sha256": "b2eaa2320e16c9f7f6c253cdd1c7e57403e83bebd403478c859711e3de6d6a7f"
     },
     {
       "file": "eurusd_ecb.csv",
-      "sha256": "f2405122af6dd6972273ce8901c2c1a64c50c5a12ff7e6ef4df0a99bc48d9273"
+      "sha256": "7be68f434548cc7ebc2e9b8aa62ec5c2ee1a7e2f39045783a5776107cac74943"
     },
     {
       "file": "cbot_march_daily.csv",
