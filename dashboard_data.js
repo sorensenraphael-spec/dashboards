@@ -1,8 +1,8 @@
 // PUBLIC WHITELIST — do not edit.
 // No raw Norgate time series. CFTC/NOAA/rounded-settle only.
-// 2026-12-27 08:03
+// 2026-12-28 08:03
 window.__MD__ = {
-  "generated_at": "2026-12-27T08:00:08",
+  "generated_at": "2026-12-28T08:00:07",
   "settle_date": "2026-12-24",
   "pages_present": [
     "cocoa-dashboard.html",
@@ -7709,8 +7709,8 @@ window.__MD__ = {
     "as_of": "2026-SON"
   },
   "gold_silver_ratio": {
-    "value": 85.3,
-    "as_of": "2026-12-27T08:00:07"
+    "value": 85.7,
+    "as_of": "2026-12-28T08:00:07"
   },
   "rainfall": {
     "cerrado": [
