@@ -33,21 +33,21 @@
       {
         "market": "cbot",
         "file": "cbot_march_daily.csv",
-        "sha256": "d443cc30518b3da8d6eec045d0e016631cf2a0682b0a8cfa21fc9e7c2d8b2807"
+        "sha256": "bbdb88020cf23c94b2355c02f03709b828b1d7bb74c0f1f2c45c509533c67b04"
       },
       {
         "market": "kc",
         "file": "kc_march_daily.csv",
-        "sha256": "7397f898643ecaebe53a0343b440b3cdef9d207b8d87049b8c2b566fd8cdc939"
+        "sha256": "2d66d00f9264770f6d41bfd94be5cad386bd98b454b8e202c8da92174f59c039"
       }
     ],
     "volumeOpenInterestNote": "Latest vendor volume/open-interest fields may lag; reported zero values are retained and do not establish inactivity.",
     "importedAt": "2026-11-20T18:26:44+00:00",
     "dailyUpdate": "Norgate individual March settlement; 14 calendar day revision overlap",
-    "lastUpdateAt": "2026-12-29T07:03:14.465145+00:00",
+    "lastUpdateAt": "2026-12-30T07:03:09.243675+00:00",
     "latestTradeDates": {
-      "cbot": "2026-12-28",
-      "kc": "2026-12-28"
+      "cbot": "2026-12-29",
+      "kc": "2026-12-29"
     }
   },
   "files": [
@@ -61,11 +61,11 @@
     },
     {
       "file": "cbot_march_daily.csv",
-      "sha256": "b1628dd0fb7308c8763386786664f3e9937b590f0e4c283bd557ba7c0a8aefc5"
+      "sha256": "1c26607ec1675a4948442d7239593a96a55e575966371e54286dd60aa9130c52"
     },
     {
       "file": "kc_march_daily.csv",
-      "sha256": "f4c78cc78c8aff14b9534b9b832eec1c67959bfcb51fe23b62ccd5f84789a199"
+      "sha256": "1f36a1be1972eb0ddb0797a88716b737b4be515580f0c51a4b7d61d625488326"
     }
   ],
   "conversionSource": "https://www.cmegroup.com/trading/agricultural/files/AC-225_MetricGuide.pdf"
