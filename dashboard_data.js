@@ -1,9 +1,9 @@
 // PUBLIC WHITELIST — do not edit.
 // No raw Norgate time series. CFTC/NOAA/rounded-settle only.
-// 2026-12-30 08:03
+// 2026-12-31 08:03
 window.__MD__ = {
-  "generated_at": "2026-12-30T08:00:07",
-  "settle_date": "2026-12-29",
+  "generated_at": "2026-12-31T08:00:18",
+  "settle_date": "2026-12-30",
   "pages_present": [
     "cocoa-dashboard.html",
     "coffee-dashboard.html",
@@ -23,8 +23,8 @@ window.__MD__ = {
   "markets": {
     "ZC": {
       "price": {
-        "value": 446.0,
-        "as_of": "2026-12-29"
+        "value": 444.0,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": -205852,
@@ -664,7 +664,7 @@ window.__MD__ = {
     "ZS": {
       "price": {
         "value": 1266.0,
-        "as_of": "2026-12-29"
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": 137823,
@@ -1303,8 +1303,8 @@ window.__MD__ = {
     },
     "ZL": {
       "price": {
-        "value": 58.43,
-        "as_of": "2026-12-29"
+        "value": 57.58,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": -2478,
@@ -1943,8 +1943,8 @@ window.__MD__ = {
     },
     "ZW": {
       "price": {
-        "value": 548.0,
-        "as_of": "2026-12-29"
+        "value": 551.0,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": -78648,
@@ -2583,8 +2583,8 @@ window.__MD__ = {
     },
     "KE": {
       "price": {
-        "value": 588.0,
-        "as_of": "2026-12-29"
+        "value": 590.0,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": -45221,
@@ -3223,8 +3223,8 @@ window.__MD__ = {
     },
     "CC": {
       "price": {
-        "value": 5526.0,
-        "as_of": "2026-12-29"
+        "value": 5321.0,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": -10373,
@@ -3863,8 +3863,8 @@ window.__MD__ = {
     },
     "KC": {
       "price": {
-        "value": 282.9,
-        "as_of": "2026-12-29"
+        "value": 283.8,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": 7187,
@@ -4503,8 +4503,8 @@ window.__MD__ = {
     },
     "SB": {
       "price": {
-        "value": 17.17,
-        "as_of": "2026-12-29"
+        "value": 16.97,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": 128215,
@@ -5143,8 +5143,8 @@ window.__MD__ = {
     },
     "CT": {
       "price": {
-        "value": 83.03,
-        "as_of": "2026-12-29"
+        "value": 84.51,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": 86185,
@@ -5783,8 +5783,8 @@ window.__MD__ = {
     },
     "CL": {
       "price": {
-        "value": 79.0,
-        "as_of": "2026-12-29"
+        "value": 76.0,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": 9680,
@@ -6423,8 +6423,8 @@ window.__MD__ = {
     },
     "GC": {
       "price": {
-        "value": 3564.0,
-        "as_of": "2026-12-29"
+        "value": 3534.0,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": 105651,
@@ -7063,8 +7063,8 @@ window.__MD__ = {
     },
     "SI": {
       "price": {
-        "value": 41.47,
-        "as_of": "2026-12-29"
+        "value": 40.57,
+        "as_of": "2026-12-30"
       },
       "cot": {
         "mm_net": -3097,
