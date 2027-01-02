@@ -53,19 +53,19 @@
   "files": [
     {
       "file": "matif_march_contracts.csv",
-      "sha256": "66a7f0329c9c252933993135e25287a373122c998745575371ea671444c886d6"
+      "sha256": "27c2539957108f53b123f4a096c9ccd059d071618bd914cc8d54cdfa663438e8"
     },
     {
       "file": "eurusd_ecb.csv",
-      "sha256": "859cac29b89ac813ccf796de8a7936c1374e7bdba5fefa8a1802f0305bc059a3"
+      "sha256": "87382ce30a4933d609b8275549a3856230217e1819efdac5b4b6b45491e67726"
     },
     {
       "file": "cbot_march_daily.csv",
-      "sha256": "f3bf512ca01bcec0255418c12462f72920ad8b5b0af24fbb620265ed7383f29e"
+      "sha256": "16d50883edaea0317bd7eed384cba1a79e8a9a2cd5e014699d6c5bd5b952a07d"
     },
     {
       "file": "kc_march_daily.csv",
-      "sha256": "0e67902b24921393f9e9c11a0d00fca83d2d59104883d74b2b252f9864d58723"
+      "sha256": "7a048e1ebcb546bb5e62f07d6460aa24b4e025244c92d99fef66b106af5445e5"
     }
   ],
   "conversionSource": "https://www.cmegroup.com/trading/agricultural/files/AC-225_MetricGuide.pdf"
